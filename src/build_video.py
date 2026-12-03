@@ -323,10 +323,24 @@ def build_video(
             background_music_exists=background_music is not None,
         )
 
-    if niche == "bts":
-        scene_files = []
-    else:
-        scene_files = sorted(list((output_dir / "scenes").glob("scene_*.jpg")))
+    # Render the assets selected for this run, rather than every matching file
+    # left in the output directory from older runs. This also lets BTS use its
+    # per-sentence visuals instead of holding the article photo for the full video.
+    scene_files = []
+    seen_scene_paths = set()
+    for scene in scenes_meta:
+        if scene.get("media_type", "image") != "image":
+            continue
+        scene_path = Path(scene.get("media_path", ""))
+        if not scene_path.is_file():
+            continue
+        resolved_scene_path = scene_path.resolve()
+        if resolved_scene_path in seen_scene_paths:
+            continue
+        seen_scene_paths.add(resolved_scene_path)
+        scene_files.append(scene_path)
+    if not scene_files and niche != "bts":
+        scene_files = sorted((output_dir / "scenes").glob("scene_*.jpg"))
     primary_image = image_path
     if not primary_image.exists():
         if scene_files:
