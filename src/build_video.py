@@ -25,6 +25,7 @@ import sys
 import textwrap
 from pathlib import Path
 from typing import Optional, List
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 # ── Logging ────────────────────────────────────────────────────────────────────
@@ -42,6 +43,53 @@ DEFAULT_FONT = "assets/fonts/Montserrat-Bold.ttf"
 FALLBACK_FONT = "DejaVuSans-Bold"
 SUBSCRIBE_BADGE_PATH = "assets/subscribe_badge.png"
 LOGO_PATH = "assets/logo.png"
+
+
+def create_short_thumbnail(image_path: Path, title: str, output_path: Path) -> Path:
+    """Create a portrait Shorts thumbnail using this video's relevant source image."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with Image.open(image_path) as source:
+        thumbnail = ImageOps.fit(
+            source.convert("RGB"), (1080, 1920), method=Image.Resampling.LANCZOS
+        )
+
+    # A subtle lower gradient keeps the source photo visible while making the
+    # title readable on bright or busy images.
+    shade = Image.new("RGBA", thumbnail.size, (0, 0, 0, 0))
+    pixels = shade.load()
+    for y in range(1280, 1920):
+        alpha = int(185 * (y - 1280) / 640)
+        for x in range(1080):
+            pixels[x, y] = (0, 0, 0, alpha)
+    thumbnail = Image.alpha_composite(thumbnail.convert("RGBA"), shade)
+
+    draw = ImageDraw.Draw(thumbnail)
+    font_path = Path(DEFAULT_FONT)
+    font_size = 84
+    try:
+        font = ImageFont.truetype(str(font_path), font_size) if font_path.exists() else ImageFont.truetype("arial.ttf", font_size)
+    except OSError:
+        font = ImageFont.load_default()
+    words = title.strip().upper().split()
+    lines, line = [], ""
+    for word in words:
+        candidate = f"{line} {word}".strip()
+        if line and draw.textbbox((0, 0), candidate, font=font, stroke_width=3)[2] > 940:
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    lines = lines[:4]
+    y = 1450 - len(lines) * 95
+    for text in lines:
+        draw.text((70, y), text, font=font, fill="white", stroke_width=4, stroke_fill="black")
+        y += 105
+
+    thumbnail.convert("RGB").save(output_path, "JPEG", quality=90, optimize=True)
+    logger.info("Created relevant Shorts thumbnail -> %s", output_path)
+    return output_path
 
 
 def parse_vtt(vtt_path: Path) -> List[dict]:

@@ -336,10 +336,19 @@ def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
         if row.get("article_url") and row.get("used_at")
         and datetime.fromisoformat(row["used_at"]).astimezone() >= cutoff_history
     }
-    seen_image_hashes = {
-        row.get("sha256") for row in history.get("used_images", [])
-        if row.get("sha256")
-    }
+    seen_image_hashes = set()
+    for row in history.get("used_images", []):
+        if not row.get("sha256"):
+            continue
+        try:
+            is_recent = (
+                not row.get("used_at")
+                or datetime.fromisoformat(row["used_at"]).astimezone() >= cutoff_history
+            )
+        except (TypeError, ValueError, OverflowError):
+            is_recent = True
+        if is_recent:
+            seen_image_hashes.add(row["sha256"])
     normalize_title = lambda value: re.sub(r"\W+", " ", value.casefold()).strip()
     seen_titles = {
         normalize_title(row.get("title", ""))
@@ -415,6 +424,15 @@ def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
             rss_image_url=candidate.get("article_image_url"),
             excluded_sha256=seen_image_hashes,
         )
+        if not local_image:
+            # Prefer a fresh image, but don't let image history prevent a
+            # current, otherwise usable BTS story from producing a Short.
+            local_image = fetch_article_preview_image(
+                candidate["article_url"], output_dir,
+                rss_image_url=candidate.get("article_image_url"),
+            )
+            if local_image:
+                logger.info("Using the relevant article image as a fallback after recent-image deduplication.")
         if not local_image:
             logger.warning(f"Skipping BTS story without a usable image: {candidate['title'][:90]}")
             continue

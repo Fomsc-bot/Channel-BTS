@@ -37,7 +37,7 @@ from src.generate_assets import ensure_assets
 from src.generate_script import generate_viral_script, get_fallback_script
 from src.fetch_content import fetch_multi_scene_content, save_json, fetch_apod, fetch_bts_articles, record_bts_article_used
 from src.generate_audio import generate_audio
-from src.build_video import build_video
+from src.build_video import build_video, create_short_thumbnail
 from src.generate_metadata import generate_metadata
 from src.upload_video import upload_to_youtube
 
@@ -194,10 +194,19 @@ def main(
 
     # ── Step 6: Upload to YouTube ─────────────────────────────────────────────
     banner("Step 6/6 — Uploading Video")
+    thumbnail_path = None
+    if not dry_run:
+        thumbnail_path = create_short_thumbnail(
+            image_path=primary_image,
+            title=script_data.get("hook_text") or metadata.get("title", ""),
+            output_path=output_dir / "shorts_thumbnail.jpg",
+        )
+
     upload_result = upload_to_youtube(
         video_path=video_output,
         metadata=metadata,
         dry_run=dry_run,
+        thumbnail_path=thumbnail_path,
     )
     save_json(upload_result, output_dir / "upload_result.json")
     logger.info(f"✅ Step 6 complete. Video ID: {upload_result.get('video_id', 'N/A')}")

@@ -119,6 +119,7 @@ def upload_to_youtube(
     video_path: Path,
     metadata: dict,
     dry_run: bool = False,
+    thumbnail_path: Optional[Path] = None,
 ) -> dict:
     """
     Upload video to YouTube with resumable chunked upload.
@@ -228,12 +229,48 @@ def upload_to_youtube(
     logger.info(f"✅ Upload complete! Video ID: {video_id}")
     logger.info(f"🔗 URL: {video_url}")
 
-    return {
+    result = {
         "video_id": video_id,
         "video_url": video_url,
         "title": title,
         "dry_run": False,
     }
+    if thumbnail_path is not None:
+        try:
+            if not thumbnail_path.is_file():
+                raise FileNotFoundError(f"Shorts thumbnail not found: {thumbnail_path}")
+            # Shorts thumbnails can be rejected if set before YouTube finishes
+            # processing the uploaded video.
+            deadline = time.monotonic() + 900
+            while True:
+                details = youtube.videos().list(
+                    part="processingDetails", id=video_id
+                ).execute().get("items", [])
+                if not details:
+                    raise RuntimeError("YouTube did not return processing status for the uploaded Short.")
+                processing = details[0].get("processingDetails", {}).get("processingStatus")
+                if processing == "succeeded":
+                    break
+                if processing in {"failed", "terminated"}:
+                    raise RuntimeError(f"YouTube video processing ended with status: {processing}")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Timed out waiting for YouTube to process the Short thumbnail.")
+                logger.info("Waiting for YouTube video processing before setting thumbnail (%s)...", processing or "pending")
+                time.sleep(10)
+
+            youtube.thumbnails().set(
+                videoId=video_id,
+                media_body=MediaFileUpload(str(thumbnail_path), mimetype="image/jpeg"),
+            ).execute()
+            result["thumbnail_path"] = str(thumbnail_path)
+            result["thumbnail_set"] = True
+            logger.info("Set custom Shorts thumbnail from %s", thumbnail_path)
+        except Exception as error:
+            logger.exception("Video uploaded, but custom Shorts thumbnail failed.")
+            result["thumbnail_path"] = str(thumbnail_path)
+            result["thumbnail_set"] = False
+            result["thumbnail_error"] = str(error)
+    return result
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
