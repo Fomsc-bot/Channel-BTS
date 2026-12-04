@@ -371,9 +371,9 @@ def build_video(
             background_music_exists=background_music is not None,
         )
 
-    # Render the assets selected for this run, rather than every matching file
-    # left in the output directory from older runs. This also lets BTS use its
-    # per-sentence visuals instead of holding the article photo for the full video.
+    # Render only assets selected for this run, rather than stale files left in
+    # the output directory. BTS uses its selected article photo for the full
+    # video; other niches may use a timed scene slideshow.
     scene_files = []
     seen_scene_paths = set()
     for scene in scenes_meta:
@@ -398,7 +398,7 @@ def build_video(
             primary_image = create_fallback_scene_image(hook_text, "BTS", output_dir / "default_visual.jpg")
 
     concat_file = None
-    if len(scene_files) > 1:
+    if len(scene_files) > 1 and niche != "bts":
         concat_file = output_dir / "scenes_concat.txt"
         dur = max(1.0, total_duration / len(scene_files))
         with open(concat_file, "w", encoding="utf-8") as f:

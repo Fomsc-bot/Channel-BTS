@@ -241,7 +241,10 @@ def upload_to_youtube(
                 raise FileNotFoundError(f"Shorts thumbnail not found: {thumbnail_path}")
             # Shorts thumbnails can be rejected if set before YouTube finishes
             # processing the uploaded video.
-            deadline = time.monotonic() + 900
+            # Keep an upload run bounded if YouTube processing is delayed. The
+            # video is already uploaded; the saved video ID and thumbnail path
+            # allow the thumbnail step to be retried manually if needed.
+            deadline = time.monotonic() + 120
             while True:
                 details = youtube.videos().list(
                     part="processingDetails", id=video_id
@@ -254,7 +257,7 @@ def upload_to_youtube(
                 if processing in {"failed", "terminated"}:
                     raise RuntimeError(f"YouTube video processing ended with status: {processing}")
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("Timed out waiting for YouTube to process the Short thumbnail.")
+                    raise TimeoutError("YouTube is still processing the Short after 2 minutes; thumbnail was not set.")
                 logger.info("Waiting for YouTube video processing before setting thumbnail (%s)...", processing or "pending")
                 time.sleep(10)
 
