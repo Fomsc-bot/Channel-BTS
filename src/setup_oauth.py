@@ -39,7 +39,7 @@ SCOPES = [
 def run_oauth_flow(client_secrets_path: str) -> dict:
     """Run the OAuth2 flow and return credentials dict."""
     flow = InstalledAppFlow.from_client_secrets_file(client_secrets_path, scopes=SCOPES)
-    creds = flow.run_local_server(port=0)
+    creds = flow.run_local_server(port=0, prompt="consent", access_type="offline")
 
     creds_dict = {
         "client_id": creds.client_id,
@@ -64,7 +64,7 @@ def run_oauth_flow_from_id_secret(client_id: str, client_secret: str) -> dict:
         }
     }
     flow = InstalledAppFlow.from_client_config(client_config, scopes=SCOPES)
-    creds = flow.run_local_server(port=0)
+    creds = flow.run_local_server(port=0, prompt="consent", access_type="offline")
 
     return {
         "client_id": client_id,
