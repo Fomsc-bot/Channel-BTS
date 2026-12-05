@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "updated_at": null,
+  "updated_at": "2026-12-05T06:47:56.012124+00:00",
   "channel_benchmarks": {
-    "avg_views": 0.0,
-    "avg_likes": 0.0,
+    "avg_views": 335.18,
+    "avg_likes": 16.73,
     "avg_comments": 0.0,
-    "avg_engagement_rate": 0.0,
-    "avg_view_velocity_per_hour": 0.0,
-    "videos_analyzed": 0
+    "avg_engagement_rate": 0.0384,
+    "avg_view_velocity_per_hour": 9.91,
+    "videos_analyzed": 12
   },
   "audio_preferences": {
     "preferred_voice": "en-US-AvaNeural",
@@ -23,10 +23,12 @@
     "shorts_min_words": 45,
     "shorts_max_words": 65,
     "preferred_hook_styles": [
+      "Highlighting record‑breaking chart positions",
       "Open on the most surprising concrete fact or number in the first 3 seconds",
       "Lead with the member name and specific achievement or moment"
     ],
     "winning_title_patterns": [
+      "BTS Secures No. 2 Album Spot on Spotify Wrapped 2026",
       "{Member/BTS}: {Specific Surprising Payoff}",
       "Why {Member/BTS} Just {Specific Milestone}"
     ],
@@ -37,7 +39,180 @@
     ]
   },
   "priority_topics": [],
-  "top_performing_videos": [],
+  "top_performing_videos": [
+    {
+      "video_id": "4CABx4CrIIo",
+      "title": "Jin Donates 300M Won to Hospitals | BTS",
+      "views": 209,
+      "views_per_hour": 19.12,
+      "engagement_rate": 0.0478,
+      "recorded_at": "2026-12-05T06:47:56.012112+00:00"
+    },
+    {
+      "video_id": "qplDUGUYmRs",
+      "title": "BTS’s ‘Hooligan’ Climbs Rolling Stone’s 2026 Top 100",
+      "views": 200,
+      "views_per_hour": 23.07,
+      "engagement_rate": 0.125,
+      "recorded_at": "2026-12-05T06:47:54.221290+00:00"
+    },
+    {
+      "video_id": "EydAMUb0LU0",
+      "title": "BTS Secures No. 2 Album Spot on Spotify Wrapped 2026",
+      "views": 935,
+      "views_per_hour": 20.03,
+      "engagement_rate": 0.0791,
+      "recorded_at": "2026-12-05T06:47:52.633197+00:00"
+    }
+  ],
   "underperforming_patterns": [],
-  "action_history": []
+  "action_history": [
+    {
+      "timestamp": "2026-12-05T06:47:49.642889+00:00",
+      "video_id": "3GWwQgNiGrs",
+      "action": "update_video_metadata",
+      "reason": "Long‑form video underperforming (views 107, engagement 0) and age >6h; need fresh title/tags to boost CTR and watch time.",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "How BTS’s ARIRANG Era Redefined Community for Adult Women Fans",
+        "new_title": "How BTS’s ARIRANG Era Changed Adult Women Fans’ Community",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:50.388708+00:00",
+      "video_id": "cI5bvCusFro",
+      "action": "update_video_metadata",
+      "reason": "Long‑form video underperforming (views 189, engagement 0.0053) and age >6h; rewrite title for clarity and SEO.",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS’s 2026 ARIRANG: A Global Wave that Resonates with Adult Women",
+        "new_title": "BTS’s 2026 ARIRANG: A Global Wave Resonating with Adult Women",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:51.186100+00:00",
+      "video_id": "eMbr19kNIRg",
+      "action": "update_video_metadata",
+      "reason": "Short underperforming (views 667, engagement 0.0135) and age >6h; need a more compelling hook and tags.",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS Fans Link ‘ARIRANG’ to Korean Independence",
+        "new_title": "BTS Fans Link ‘ARIRANG’ to Korean Independence – Shocking Co",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:51.693477+00:00",
+      "video_id": "3GWwQgNiGrs",
+      "action": "post_engagement_comment",
+      "reason": "Engage viewers on underperforming long‑form; host did not comment yet.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Hey ARMYs! Which part of BTS’s ARIRANG era do you think had the biggest impact on adult women fans? Let’s discuss!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:52.149332+00:00",
+      "video_id": "cI5bvCusFro",
+      "action": "post_engagement_comment",
+      "reason": "Engage viewers on underperforming long‑form; host did not comment yet.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Do you feel BTS’s 2026 ARIRANG tour truly resonated with adult women worldwide? Share your thoughts!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:52.633169+00:00",
+      "video_id": "eMbr19kNIRg",
+      "action": "post_engagement_comment",
+      "reason": "Engage viewers on underperforming short; host did not comment yet.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Did you know BTS fans linked ARIRANG to Korean independence? What’s your take on this connection?",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:52.633212+00:00",
+      "video_id": "EydAMUb0LU0",
+      "action": "promote_viral_topic",
+      "reason": "Viral video about Spotify Wrapped; replicate hook and title pattern for future content.",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "BTS Spotify Wrapped 2026",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:53.440632+00:00",
+      "video_id": "9_dD9mZPFy8",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "What’s your favorite BTS light stick color? 🌟",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:54.221260+00:00",
+      "video_id": "qplDUGUYmRs",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Which Hooligan lyric made you dance the most? 🎶",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:54.221296+00:00",
+      "video_id": "qplDUGUYmRs",
+      "action": "promote_viral_topic",
+      "reason": "Outperforming channel average (200 views, 23.07 views/hr).",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "BTS’s ‘Hooligan’ Climbs Rolling Stone’s 2026 Top 100",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:56.012076+00:00",
+      "video_id": "4CABx4CrIIo",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Which BTS member's moment stood out to you most here? Drop your thoughts ARMY! 💜",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T06:47:56.012119+00:00",
+      "video_id": "4CABx4CrIIo",
+      "action": "promote_viral_topic",
+      "reason": "Outperforming channel average (209 views, 19.12 views/hr).",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "Jin Donates 300M Won to Hospitals | BTS",
+        "applied": true
+      }
+    }
+  ]
 }
