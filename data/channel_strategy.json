@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "updated_at": "2026-12-05T06:47:56.012124+00:00",
+  "updated_at": "2026-12-05T20:29:23.139652+00:00",
   "channel_benchmarks": {
-    "avg_views": 335.18,
-    "avg_likes": 16.73,
-    "avg_comments": 0.0,
-    "avg_engagement_rate": 0.0384,
-    "avg_view_velocity_per_hour": 9.91,
+    "avg_views": 345.09,
+    "avg_likes": 16.18,
+    "avg_comments": 0.55,
+    "avg_engagement_rate": 0.03,
+    "avg_view_velocity_per_hour": 11.95,
     "videos_analyzed": 12
   },
   "audio_preferences": {
@@ -23,11 +23,13 @@
     "shorts_min_words": 45,
     "shorts_max_words": 65,
     "preferred_hook_styles": [
+      "Showcase exclusive designs",
       "Highlighting record‑breaking chart positions",
       "Open on the most surprising concrete fact or number in the first 3 seconds",
       "Lead with the member name and specific achievement or moment"
     ],
     "winning_title_patterns": [
+      "BTS Light‑Stick Pop‑Up: 14 Official Sticks Revealed",
       "BTS Secures No. 2 Album Spot on Spotify Wrapped 2026",
       "{Member/BTS}: {Specific Surprising Payoff}",
       "Why {Member/BTS} Just {Specific Milestone}"
@@ -38,8 +40,23 @@
       "Vague clickbait without source payoff"
     ]
   },
-  "priority_topics": [],
+  "priority_topics": [
+    {
+      "topic": "Follow-up reaction & deeper facts on: BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
+      "source_video_id": "d4mbsn7eyHk",
+      "created_at": "2026-12-05T20:29:21.651432+00:00",
+      "consumed": false
+    }
+  ],
   "top_performing_videos": [
+    {
+      "video_id": "d4mbsn7eyHk",
+      "title": "BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
+      "views": 129,
+      "views_per_hour": 27.92,
+      "engagement_rate": 0.0155,
+      "recorded_at": "2026-12-05T20:29:20.249575+00:00"
+    },
     {
       "video_id": "4CABx4CrIIo",
       "title": "Jin Donates 300M Won to Hospitals | BTS",
@@ -211,6 +228,131 @@
       "details": {
         "success": true,
         "promoted_topic": "Jin Donates 300M Won to Hospitals | BTS",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:17.300570+00:00",
+      "video_id": "d4mbsn7eyHk",
+      "action": "post_engagement_comment",
+      "reason": "Video is viral but host has not commented; adding a warm ARMY question can boost engagement and CTR",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Hey ARMY! Which BTS light‑stick design did you love the most? Let us know your favorite and why!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:17.744447+00:00",
+      "video_id": "U4b7WDTN3qQ",
+      "action": "post_engagement_comment",
+      "reason": "Underperforming short; host comment missing",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Did you know BTS’s tour is among the top grossing? What’s your favorite BTS tour memory?",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:18.174636+00:00",
+      "video_id": "xRBSx8Eo6go",
+      "action": "post_engagement_comment",
+      "reason": "Underperforming short; host comment missing",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Zerobaseone’s US debut tour is huge! Which BTS member do you think will shine the most in the US?",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:18.436308+00:00",
+      "video_id": "7BXTh99yfZQ",
+      "action": "update_video_metadata",
+      "reason": "Underperforming longform; title too generic and lacks member mention",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "Jin Donates 300M Won to 3 Hospitals – BTS’s Biggest Gift Yet",
+        "new_title": "Jin’s 300M Won Donation: BTS’s Biggest Gift Yet",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:19.177064+00:00",
+      "video_id": "9_dD9mZPFy8",
+      "action": "update_video_metadata",
+      "reason": "Underperforming short; title not optimized for CTR",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS Light Stick Pop‑up: 14 Official Sticks Revealed",
+        "new_title": "BTS Light Stick Pop‑Up: 14 Official Sticks Revealed",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:19.734094+00:00",
+      "video_id": "U4b7WDTN3qQ",
+      "action": "update_video_metadata",
+      "reason": "Underperforming short; title not compelling",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS Arirang Tour Joins Top 10 Grossing Tours",
+        "new_title": "BTS Arirang Tour Joins Top 10 Grossing Tours – Shocking Stat",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:20.249492+00:00",
+      "video_id": "xRBSx8Eo6go",
+      "action": "update_video_metadata",
+      "reason": "Underperforming short; title lacks hook",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "Zerobaseone’s US Debut Tour Revealed | BTS",
+        "new_title": "Zerobaseone’s US Debut Tour Revealed – BTS Fans React!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:20.249586+00:00",
+      "video_id": "d4mbsn7eyHk",
+      "action": "promote_viral_topic",
+      "reason": "Video is viral; capture successful hook for future content",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "BTS Light‑Stick Pop‑Up",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:21.651388+00:00",
+      "video_id": "QplNhM_V7z8",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Which ARIRANG moment gave you chills? 🌟",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-05T20:29:23.139632+00:00",
+      "video_id": "d4mbsn7eyHk",
+      "action": "trigger_followup_short",
+      "reason": "Video is going viral; queue a follow-up Short to capture trend momentum.",
+      "success": true,
+      "details": {
+        "success": true,
+        "queued_topic": "Follow-up reaction & deeper facts on: BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
+        "workflow_dispatched": true,
         "applied": true
       }
     }
