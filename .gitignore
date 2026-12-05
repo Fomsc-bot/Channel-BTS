@@ -31,6 +31,7 @@ htmlcov/
 # ── Project secrets — NEVER COMMIT ───────────────────────────────────────────
 .env
 *.json
+!data/channel_strategy.json
 output/yt_credentials_local.json
 
 # ── Pipeline output (generated files, not committed) ─────────────────────────

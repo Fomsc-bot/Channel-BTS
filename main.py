@@ -40,6 +40,8 @@ from src.generate_audio import generate_audio
 from src.build_video import build_video, create_short_thumbnail
 from src.generate_metadata import generate_metadata
 from src.upload_video import upload_to_youtube
+from src.agents.pre_publish_agent import PrePublishAgent
+from src.agents.strategy_store import load_strategy, mark_priority_topic_consumed, pop_priority_topic
 
 
 def banner(msg: str) -> None:
@@ -68,8 +70,12 @@ def main(
     output_dir = Path("output")
     output_dir.mkdir(exist_ok=True)
 
+    strategy = load_strategy()
+    pending_priority = pop_priority_topic(strategy)
+    effective_topic = topic or (pending_priority.get("topic") if pending_priority else None)
+
     # ── Step 1: Generate Script (MoneyPrinterTurbo Hook Engine) ───────────────
-    banner("Step 1/6 — Generating Viral Script & Sentence Keywords")
+    banner("Step 1/7 — Generating Viral Script & Sentence Keywords")
     if dry_run:
         from src.generate_script import _DRY_RUN_SCRIPT as script_data
         save_json(script_data, output_dir / "script.json")
@@ -81,6 +87,17 @@ def main(
             candidates = fetch_bts_articles(output_dir, max_age_days=30)[:12]
             if not candidates:
                 raise RuntimeError("No unused BTS RSS story with a downloadable image was found in the last 30 days.")
+
+            # Prioritize RSS stories matching audience-demanded priority topics from Agent 2
+            if effective_topic:
+                topic_tokens = {w.lower() for w in effective_topic.split() if len(w) > 3}
+                candidates.sort(
+                    key=lambda c: sum(
+                        1 for tok in topic_tokens
+                        if tok in f"{c.get('title', '')} {c.get('description', '')}".lower()
+                    ),
+                    reverse=True,
+                )
 
             last_error = None
             for index, candidate in enumerate(candidates, start=1):
@@ -192,8 +209,8 @@ def main(
         save_json(metadata, output_dir / "metadata.json")
     logger.info(f"✅ Step 5 complete. Title: '{metadata.get('title', '')}'")
 
-    # ── Step 6: Upload to YouTube ─────────────────────────────────────────────
-    banner("Step 6/6 — Uploading Video")
+    # ── Step 6: Pre-Publish Quality & Virality Gatekeeper Agent ──────────────
+    banner("Step 6/7 — Pre-Publish Quality & Virality Gatekeeper Agent")
     thumbnail_path = None
     if not dry_run:
         thumbnail_path = create_short_thumbnail(
@@ -202,6 +219,40 @@ def main(
             output_path=output_dir / "shorts_thumbnail.jpg",
         )
 
+    gate_agent = PrePublishAgent(mode="shorts", dry_run=dry_run)
+    audit_report = gate_agent.run_gate(
+        script_path=output_dir / "script.json",
+        metadata_path=output_dir / "metadata.json",
+        audio_path=output_dir / "narration.mp3",
+        vtt_path=output_dir / "narration.vtt",
+        video_path=video_output,
+        thumbnail_path=thumbnail_path,
+        regenerate_audio_fn=None if dry_run else (lambda: generate_audio(output_dir / "script.json", output_dir)),
+        rebuild_video_fn=None if dry_run else (lambda: build_video(
+            image_path=primary_image,
+            audio_path=output_dir / "narration.mp3",
+            vtt_path=output_dir / "narration.vtt",
+            script_path=output_dir / "script.json",
+            output_path=video_output,
+        )),
+        rebuild_thumbnail_fn=None if dry_run else (lambda: create_short_thumbnail(
+            image_path=primary_image,
+            title=json.loads((output_dir / "script.json").read_text(encoding="utf-8")).get("hook_text")
+            or json.loads((output_dir / "metadata.json").read_text(encoding="utf-8")).get("title", ""),
+            output_path=output_dir / "shorts_thumbnail.jpg",
+        )),
+        audit_output_path=output_dir / "pre_publish_audit.json",
+    )
+    if audit_report["status"] == "BLOCKED":
+        raise RuntimeError(
+            "PrePublishAgent blocked upload due to quality failures: "
+            + "; ".join(audit_report.get("critical_failures", []))
+        )
+    # Reload potentially upgraded metadata before upload
+    metadata = json.loads((output_dir / "metadata.json").read_text(encoding="utf-8"))
+
+    # ── Step 7: Upload to YouTube ─────────────────────────────────────────────
+    banner("Step 7/7 — Uploading Video")
     upload_result = upload_to_youtube(
         video_path=video_output,
         metadata=metadata,
@@ -209,7 +260,9 @@ def main(
         thumbnail_path=thumbnail_path,
     )
     save_json(upload_result, output_dir / "upload_result.json")
-    logger.info(f"✅ Step 6 complete. Video ID: {upload_result.get('video_id', 'N/A')}")
+    if not dry_run and not upload_result.get("dry_run") and pending_priority:
+        mark_priority_topic_consumed(pending_priority.get("topic", ""))
+    logger.info(f"✅ Step 7 complete. Video ID: {upload_result.get('video_id', 'N/A')}")
     logger.info(f"   URL: {upload_result.get('video_url', 'N/A')}")
 
     # ── Summary ───────────────────────────────────────────────────────────────

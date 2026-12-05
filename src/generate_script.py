@@ -29,6 +29,8 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+from src.agents.strategy_store import format_strategy_guidance, load_strategy
+
 try:
     from tenacity import (
         retry,
@@ -240,6 +242,12 @@ def generate_viral_script(
         if source_content and source_content.get("title"):
             art_title = source_content.get("title", "BTS News Update")
             art_desc = source_content.get("description", "")
+            strategy_guidance = format_strategy_guidance(load_strategy())
+            guidance_block = (
+                f"\n\nCHANNEL PERFORMANCE LEARNINGS (apply when compatible with the source):\n{strategy_guidance}"
+                if strategy_guidance
+                else ""
+            )
             user_prompt = (
                 "Create one source-bound BTS Short from this RSS item. It is one publisher's report, not independently verified. "
                 "The RSS excerpt may be incomplete. State only details directly supported by it, attribute the report, and do not fill gaps from memory. "
@@ -248,6 +256,7 @@ def generate_viral_script(
                 f"Published: {source_content.get('published_at', 'date unavailable')}\n"
                 f"Headline: {art_title}\nRSS excerpt: {art_desc}\n"
                 f"Source URL: {source_content.get('article_url', '')}"
+                f"{guidance_block}"
             )
         else:
             raise ValueError("BTS scripts require a current source item; topic-only generation is disabled.")

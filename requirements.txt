@@ -9,7 +9,8 @@ google-auth-httplib2>=0.2.0
 # Image & Data Processing
 Pillow>=10.4.0
 
-# Text-to-Speech
+# Text-to-Speech (Free Neural Edge TTS + gTTS fallback)
+edge-tts>=6.1.0
 gTTS>=2.5.1
 
 # YAML config parsing

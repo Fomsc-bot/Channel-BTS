@@ -1,0 +1,94 @@
+name: "BTS Spotlight — Autonomous Performance & Action Agent"
+
+on:
+  schedule:
+    - cron: "15 */6 * * *" # Every 6 hours
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "Specific YouTube Video ID (blank = scan recent uploads)"
+        required: false
+        default: ""
+      max_videos:
+        description: "Max recent videos to inspect"
+        required: false
+        default: "12"
+      dry_run:
+        description: "Dry run (analyze & plan actions without mutating YouTube)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["true", "false"]
+      auto_commit_strategy:
+        description: "Commit updated channel_strategy.json back to repo"
+        required: false
+        default: "true"
+        type: choice
+        options: ["true", "false"]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  performance-agent:
+    name: "Analyze Metrics & Execute Growth Actions"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: "Checkout Repository"
+        uses: actions/checkout@v4
+
+      - name: "Set up Python 3.11"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: "Install Python Dependencies"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: "Run Autonomous Performance Agent"
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CREDENTIALS_JSON: ${{ secrets.YOUTUBE_CREDENTIALS_JSON }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          ALLOW_WORKFLOW_DISPATCH: "true"
+        run: |
+          FLAGS="--max-videos ${{ github.event.inputs.max_videos || '12' }}"
+          if [ -n "${{ github.event.inputs.video_id }}" ]; then
+            FLAGS="$FLAGS --video-id ${{ github.event.inputs.video_id }}"
+          fi
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            FLAGS="$FLAGS --dry-run"
+          fi
+          python -m src.agents.performance_agent $FLAGS
+
+      - name: "Commit updated channel strategy"
+        if: success() && github.event.inputs.dry_run != 'true' && github.event.inputs.auto_commit_strategy != 'false'
+        run: |
+          if [ -n "$(git status --porcelain data/channel_strategy.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/channel_strategy.json
+            git commit -m "chore(agent): update channel strategy learnings [skip ci]"
+            git push
+          else
+            echo "No strategy changes to commit."
+          fi
+
+      - name: "Upload Performance Agent Report"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "performance-report-${{ github.run_id }}"
+          path: output/performance_report.json
+          retention-days: 14
+          if-no-files-found: ignore

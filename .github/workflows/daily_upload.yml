@@ -74,6 +74,7 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GROQ_MODEL: openai/gpt-oss-20b
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_CREDENTIALS_JSON: ${{ secrets.YOUTUBE_CREDENTIALS_JSON }}
         run: |
           DRY_RUN_FLAG=""
@@ -98,6 +99,7 @@ jobs:
             output/scenes_meta.json
             output/audio_meta.json
             output/metadata.json
+            output/pre_publish_audit.json
             output/upload_result.json
           retention-days: 7
           if-no-files-found: ignore

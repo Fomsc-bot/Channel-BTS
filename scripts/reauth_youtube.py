@@ -21,10 +21,11 @@ import sys
 
 from google_auth_oauthlib.flow import InstalledAppFlow
 
-# These scopes cover: upload videos + read comments + post replies
+# These scopes cover: upload videos + read/reply comments + read YouTube Analytics
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.force-ssl",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
 ]
 
 

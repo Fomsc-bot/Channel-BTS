@@ -25,7 +25,7 @@ import sys
 import textwrap
 from pathlib import Path
 from typing import Optional, List
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 
 # ── Logging ────────────────────────────────────────────────────────────────────
@@ -41,8 +41,51 @@ VIDEO_HEIGHT = 1920
 FPS = 30
 DEFAULT_FONT = "assets/fonts/Montserrat-Bold.ttf"
 FALLBACK_FONT = "DejaVuSans-Bold"
+SYSTEM_FONT_CANDIDATES = [
+    "assets/fonts/Montserrat-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+]
 SUBSCRIBE_BADGE_PATH = "assets/subscribe_badge.png"
 LOGO_PATH = "assets/logo.png"
+
+
+def _resolve_font_drawtext_arg(font_path: str) -> str:
+    """Return a valid FFmpeg drawtext fontfile/font argument without crashing fontconfig."""
+    candidates = [font_path, *SYSTEM_FONT_CANDIDATES]
+    for candidate in candidates:
+        p = Path(candidate)
+        if p.is_file():
+            escaped = str(p.resolve()).replace("\\", "/").replace(":", "\\:")
+            return f"fontfile='{escaped}'"
+    return f"font='{FALLBACK_FONT}'"
+
+
+def _prepare_bts_base_frame(source_image: Path, dest_path: Path) -> Path:
+    """Pre-compose uncropped source photo over a blurred dark-purple backdrop."""
+    with Image.open(source_image) as orig:
+        rgb = orig.convert("RGB")
+    bg = ImageOps.fit(rgb, (VIDEO_WIDTH, VIDEO_HEIGHT), method=Image.Resampling.LANCZOS)
+    bg = bg.filter(ImageFilter.GaussianBlur(radius=28))
+    tint = Image.new("RGBA", (VIDEO_WIDTH, VIDEO_HEIGHT), (24, 10, 42, 130))
+    bg = Image.alpha_composite(bg.convert("RGBA"), tint).convert("RGB")
+
+    fg = ImageOps.contain(rgb, (VIDEO_WIDTH - 48, int(VIDEO_HEIGHT * 0.56)), method=Image.Resampling.LANCZOS)
+    fg_x = (VIDEO_WIDTH - fg.width) // 2
+    fg_y = 290 + (int(VIDEO_HEIGHT * 0.56) - fg.height) // 2
+    bg.paste(fg, (fg_x, fg_y))
+
+    draw = ImageDraw.Draw(bg)
+    draw.rectangle(
+        [fg_x - 3, fg_y - 3, fg_x + fg.width + 3, fg_y + fg.height + 3],
+        outline=(216, 180, 254),
+        width=4,
+    )
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    bg.save(dest_path, "JPEG", quality=93)
+    return dest_path
 
 
 def create_short_thumbnail(image_path: Path, title: str, output_path: Path) -> Path:
@@ -156,18 +199,14 @@ def _build_filter_complex(
         f"setsar=1[v_base]"
     )
 
-    fpath = Path(font_path)
-    if fpath.exists():
-        font_path_escaped = str(fpath.resolve()).replace("\\", "/").replace(":", "\\:")
-    else:
-        font_path_escaped = FALLBACK_FONT
+    font_arg = _resolve_font_drawtext_arg(font_path)
 
     # ── 2. Hook Text Overlay (0s - 2.5s) ──
     hook_duration = 2.5
     hook_path_escaped = str(hook_text_path.resolve()).replace("\\", "/").replace(":", "\\:")
     filters.append(
         f"[v_base]drawtext="
-        f"fontfile='{font_path_escaped}':"
+        f"{font_arg}:"
         f"textfile='{hook_path_escaped}':"
         f"fontsize=115:"
         f"fontcolor=white:"
@@ -184,7 +223,7 @@ def _build_filter_complex(
     if niche == "bts":
         filters.append(
             f"[{current_label}]drawtext="
-            f"fontfile='{font_path_escaped}':"
+            f"{font_arg}:"
             "text='BTS SPOTLIGHT':fontsize=32:fontcolor=white:"
             "box=1:boxcolor=0x2A164D@0.88:boxborderw=14:"
             "x=48:y=60[v_brand]"
@@ -208,7 +247,7 @@ def _build_filter_complex(
 
         filters.append(
             f"[{current_label}]drawtext="
-            f"fontfile='{font_path_escaped}':"
+            f"{font_arg}:"
             f"text='{word_clean}':"
             f"fontsize=92:"
             f"fontcolor=yellow:"
@@ -222,11 +261,11 @@ def _build_filter_complex(
         current_label = next_label
 
     # ── 4. Progress Bar Overlay ──
-    # drawbox evaluates iw * t / duration per frame natively in FFmpeg (no geq syntax/eval errors).
+    # drawbox evaluates iw * t / duration per frame natively in FFmpeg (clamped >=1).
     filters.append(
         f"[{current_label}]drawbox="
         f"x=0:y=0:"
-        f"w='iw*t/{total_duration:.4f}':"
+        f"w='max(1,min(iw,iw*t/{total_duration:.4f}))':"
         f"h=10:"
         f"color=yellow:"
         f"t=fill[v_prog]"
@@ -236,7 +275,7 @@ def _build_filter_complex(
     if niche == "bts":
         filters.append(
             f"[{current_label}]drawtext="
-            f"fontfile='{font_path_escaped}':"
+            f"{font_arg}:"
             "text='SUBSCRIBE FOR BTS STORIES':"
             "fontsize=42:fontcolor=white:borderw=3:bordercolor=black:"
             "box=1:boxcolor=0x2A164D@0.92:boxborderw=22:"
@@ -308,10 +347,9 @@ def build_video(
             niche = script_data.get("niche", "bts")
 
     hook_text_path = output_dir / "hook_text.txt"
-    if niche != "bts":
-        wrapped_hook = textwrap.fill(hook_text.upper(), width=14)
-        with open(hook_text_path, "w", encoding="utf-8") as f:
-            f.write(wrapped_hook)
+    wrapped_hook = textwrap.fill(hook_text.upper(), width=18)
+    with open(hook_text_path, "w", encoding="utf-8") as f:
+        f.write(wrapped_hook)
 
     scenes_meta_path = output_dir / "scenes_meta.json"
     scenes_meta = []
@@ -348,15 +386,65 @@ def build_video(
     logo_path = Path(cfg.get("logo_path", LOGO_PATH))
 
     if niche == "bts":
-        # Keep the source photo uncropped in front of a blurred copy filling portrait.
-        filter_str = (
-            "[0:v]split=2[bg_src][fg_src];"
-            f"[bg_src]scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:force_original_aspect_ratio=increase,"
-            f"crop={VIDEO_WIDTH}:{VIDEO_HEIGHT},boxblur=24:12,eq=brightness=-0.18[bg];"
-            f"[fg_src]scale={VIDEO_WIDTH}:{VIDEO_HEIGHT}:force_original_aspect_ratio=decrease[fg];"
-            "[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v_final];"
-            "[1:a]anull[a_final]"
+        # Smooth subtle zoom motion on the pre-composited frame, plus immediate
+        # first-frame hook banner, high-contrast phrase captions, and progress bar.
+        font_arg = _resolve_font_drawtext_arg(font_path)
+        hook_path_escaped = str(hook_text_path.resolve()).replace("\\", "/").replace(":", "\\:")
+        total_frames = max(30, int(round(total_duration * FPS)))
+
+        bts_filters = [
+            (
+                f"[0:v]zoompan=z='min(zoom+0.0005,1.06)':d={total_frames}:"
+                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                f"s={VIDEO_WIDTH}x{VIDEO_HEIGHT}:fps={FPS},setsar=1[v_comp]"
+            ),
+            (
+                f"[v_comp]drawtext={font_arg}:"
+                "text='BTS SPOTLIGHT':fontsize=30:fontcolor=white:"
+                "box=1:boxcolor=0x2A164D@0.88:boxborderw=14:"
+                "x=48:y=56[v_brand]"
+            ),
+            (
+                f"[v_brand]drawtext={font_arg}:"
+                f"textfile='{hook_path_escaped}':fontsize=74:fontcolor=white:"
+                "bordercolor=black:borderw=7:shadowx=5:shadowy=5:shadowcolor=black@0.85:"
+                "box=1:boxcolor=0x1B0B33@0.72:boxborderw=16:"
+                "x=(w-text_w)/2:y=140:enable='between(t,0,2.6)'[v_hook]"
+            ),
+        ]
+
+        current_label = "v_hook"
+        caption_y = int(VIDEO_HEIGHT * 0.76)
+        for i, entry in enumerate(words):
+            word_clean = (
+                entry["word"]
+                .replace("\\", "\\\\")
+                .replace("'", "\u2019")
+                .replace(":", "\\:")
+                .replace(",", "\\,")
+                .replace("%", "\\%")
+                .strip()
+                .upper()
+            )
+            if not word_clean:
+                continue
+            start = entry["start_s"]
+            end = entry["end_s"]
+            next_label = f"v_w{i}"
+            bts_filters.append(
+                f"[{current_label}]drawtext={font_arg}:"
+                f"text='{word_clean}':fontsize=64:fontcolor=yellow:"
+                "bordercolor=black:borderw=7:shadowx=6:shadowy=6:shadowcolor=black@0.85:"
+                "box=1:boxcolor=0x000000@0.50:boxborderw=12:"
+                f"x=(w-text_w)/2:y={caption_y}:enable='between(t,{start:.3f},{end:.3f})'[{next_label}]"
+            )
+            current_label = next_label
+
+        bts_filters.append(
+            f"[{current_label}]drawbox=x=0:y=0:w='max(1,min(iw,iw*t/{total_duration:.4f}))':h=10:color=0xA855F7:t=fill[v_final]"
         )
+        bts_filters.append("[1:a]anull[a_final]")
+        filter_str = ";".join(bts_filters)
         final_v_label, final_a_label = "v_final", "a_final"
     else:
         filter_str, final_v_label, final_a_label = _build_filter_complex(
@@ -427,6 +515,13 @@ def build_video(
             "-f", "concat", "-safe", "0", "-i", str(concat_file.resolve()),
             "-i", str(audio_path.resolve()),
         ]
+    elif niche == "bts":
+        bts_base = _prepare_bts_base_frame(primary_image, output_dir / "bts_base_frame.jpg")
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", str(bts_base.resolve()),
+            "-i", str(audio_path.resolve()),
+        ]
     else:
         cmd = [
             "ffmpeg", "-y",
@@ -444,8 +539,18 @@ def build_video(
     if logo_path.exists():
         cmd += ["-i", str(logo_path.resolve())]
 
+    # Use -filter_complex_script when supported (FFmpeg <=7), else pass -filter_complex
+    # directly (FFmpeg 8/9+ removed -filter_complex_script) or -/filter_complex.
+    help_res = subprocess.run(["ffmpeg", "-hide_banner", "-h", "long"], capture_output=True, text=True)
+    if "filter_complex_script" in (help_res.stdout + help_res.stderr):
+        filter_args = ["-filter_complex_script", filter_script_path]
+    elif len(filter_str) < 28000:
+        filter_args = ["-filter_complex", filter_str]
+    else:
+        filter_args = ["-/filter_complex", filter_script_path]
+
     cmd += [
-        "-filter_complex_script", filter_script_path,
+        *filter_args,
         "-map", f"[{final_v_label}]",
         "-map", f"[{final_a_label}]",
         "-t", str(total_duration),

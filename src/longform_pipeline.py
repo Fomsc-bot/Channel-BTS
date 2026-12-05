@@ -13,6 +13,7 @@ from src.generate_audio import generate_audio
 from src.generate_longform import generate_longform_script
 from src.research_longform import obtain_longform_research
 from src.upload_video import get_youtube_service, upload_to_youtube
+from src.agents.pre_publish_agent import PrePublishAgent
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("longform_pipeline")
@@ -103,9 +104,41 @@ def run_longform_pipeline(topic: str, research_notes: str, source_urls: str, dry
         Path(photos[0]["local_path"]), script["thumbnail_text"], output_dir / "thumbnail.jpg"
     )
     metadata = _build_metadata(script, photos, float(audio_meta["duration_seconds"]))
-    (output_dir / "metadata.json").write_text(
+    metadata_path = output_dir / "metadata.json"
+    metadata_path.write_text(
         json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+    gate_agent = PrePublishAgent(mode="longform", dry_run=dry_run)
+    audit_report = gate_agent.run_gate(
+        script_path=output_dir / "script.json",
+        metadata_path=metadata_path,
+        audio_path=Path(audio_meta["mp3_path"]),
+        vtt_path=Path(audio_meta["vtt_path"]),
+        video_path=video_path,
+        thumbnail_path=thumbnail_path,
+        regenerate_audio_fn=None if dry_run else (lambda: generate_audio(output_dir / "script.json", output_dir)),
+        rebuild_video_fn=None if dry_run else (lambda: render_longform_video(
+            photos=photos,
+            chapters=json.loads((output_dir / "script.json").read_text(encoding="utf-8"))["chapters"],
+            narration=json.loads((output_dir / "script.json").read_text(encoding="utf-8"))["narration"],
+            audio_path=Path(output_dir / "narration.mp3"),
+            audio_duration=float(json.loads((output_dir / "audio_meta.json").read_text(encoding="utf-8"))["duration_seconds"]),
+            output_path=output_dir / "longform_video.mp4",
+        )),
+        rebuild_thumbnail_fn=None if dry_run else (lambda: create_thumbnail(
+            Path(photos[0]["local_path"]),
+            json.loads((output_dir / "script.json").read_text(encoding="utf-8"))["thumbnail_text"],
+            output_dir / "thumbnail.jpg",
+        )),
+        audit_output_path=output_dir / "pre_publish_audit.json",
+    )
+    if audit_report["status"] == "BLOCKED":
+        raise RuntimeError(
+            "PrePublishAgent blocked long-form upload due to quality failures: "
+            + "; ".join(audit_report.get("critical_failures", []))
+        )
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
 
     result = upload_to_youtube(video_path=video_path, metadata=metadata, dry_run=dry_run)
     if not dry_run and result.get("dry_run"):

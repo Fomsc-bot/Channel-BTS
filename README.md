@@ -20,7 +20,7 @@ This pipeline is strictly locked to **BTS only**:
 - ❌ **No database:** No PostgreSQL, MySQL, Redis, or Prisma required.
 - ❌ **No Telegram bot:** Clean, standard GitHub Actions run logs and artifact tracking.
 - **No project database or Docker required** for this Python scheduled workflow.
-- Uses GitHub-hosted Actions runners, Groq API, gTTS, FFmpeg, Pillow, and YouTube Data API. These have free tiers or no direct charge, subject to current quotas, eligibility, and terms.
+- Uses GitHub-hosted Actions runners, Groq API, Gemini free tier fallback, free Neural Edge TTS (`edge-tts` + `gTTS` fallback), FFmpeg, Pillow, and YouTube Data/Analytics APIs. These have free tiers or no direct charge, subject to current quotas, eligibility, and terms.
 
 ---
 
@@ -42,13 +42,14 @@ This pipeline is strictly locked to **BTS only**:
 ## 📡 Pipeline Architecture
 
 ```
-1. src/generate_script.py   -> Groq BTS script + strict BTS relevance guardrail
-2. src/fetch_content.py     -> Article preview image + original editorial cards for BTS stories
-3. src/generate_audio.py    -> gTTS voiceover + WebVTT karaoke timestamps
-4. src/build_video.py       -> FFmpeg video compositor (karaoke text, subscribe badge, progress bar)
-5. src/generate_metadata.py -> Source-linked title, hashtags, and viewer question
-6. src/upload_video.py      -> Direct YouTube Data API v3 upload
-7. src/reply_comments.py    -> Auto-replies warmly to ARMY comments 3 hours later
+1. src/generate_script.py          -> Groq BTS script + learned strategy guidance
+2. src/fetch_content.py            -> Article preview image + original editorial cards for BTS stories
+3. src/generate_audio.py           -> Free Neural Edge TTS + exact word timestamps + loudness norm
+4. src/build_video.py              -> FFmpeg video compositor (motion zoom, hook banner, captions, progress bar)
+5. src/generate_metadata.py        -> Source-linked title, hashtags, and viewer question
+6. src/agents/pre_publish_agent.py -> Agent 1: Audits & auto-repairs scripts, titles, voices, video & thumbnail
+7. src/upload_video.py             -> Direct YouTube Data API v3 upload + custom thumbnail
+8. src/agents/performance_agent.py -> Agent 2: Monitors metrics, optimizes live metadata, replies & learns strategy
 ```
 
 ---
