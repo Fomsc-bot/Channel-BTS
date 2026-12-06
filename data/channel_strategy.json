@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "updated_at": "2026-12-05T20:29:23.139652+00:00",
+  "updated_at": "2026-12-06T07:31:42.221566+00:00",
   "channel_benchmarks": {
-    "avg_views": 345.09,
-    "avg_likes": 16.18,
-    "avg_comments": 0.55,
-    "avg_engagement_rate": 0.03,
-    "avg_view_velocity_per_hour": 11.95,
+    "avg_views": 351.42,
+    "avg_likes": 18.08,
+    "avg_comments": 0.92,
+    "avg_engagement_rate": 0.0329,
+    "avg_view_velocity_per_hour": 13.0,
     "videos_analyzed": 12
   },
   "audio_preferences": {
@@ -49,6 +49,14 @@
     }
   ],
   "top_performing_videos": [
+    {
+      "video_id": "HXLkSKxU8e0",
+      "title": "Jin Donates 300M Won to 3 Seoul Hospitals",
+      "views": 538,
+      "views_per_hour": 56.38,
+      "engagement_rate": 0.0595,
+      "recorded_at": "2026-12-06T07:31:42.221556+00:00"
+    },
     {
       "video_id": "d4mbsn7eyHk",
       "title": "BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
@@ -353,6 +361,101 @@
         "success": true,
         "queued_topic": "Follow-up reaction & deeper facts on: BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
         "workflow_dispatched": true,
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:38.641136+00:00",
+      "video_id": "QplNhM_V7z8",
+      "action": "update_video_metadata",
+      "reason": "Short underperforming, needs stronger BTS keyword and tag",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS’s ARIRANG Hits No. 26 on Rolling Stone 2026",
+        "new_title": "BTS ARIRANG Hits No. 26 on Rolling Stone 2026!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:39.789083+00:00",
+      "video_id": "d4mbsn7eyHk",
+      "action": "update_video_metadata",
+      "reason": "Short underperforming, add member keyword",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
+        "new_title": "BTS Light‑Stick Pop‑Up: Inside Hybe’s Seoul Exhibit!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:40.316455+00:00",
+      "video_id": "HXLkSKxU8e0",
+      "action": "post_engagement_comment",
+      "reason": "Host did not comment, engage ARMY",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "💬 Hey ARMY, what’s your favorite moment from Jin’s donation story? Let’s discuss! #BTS #Jin",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:40.885221+00:00",
+      "video_id": "7BXTh99yfZQ",
+      "action": "post_engagement_comment",
+      "reason": "Host did not comment, engage ARMY",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "💬 Jin’s generosity is amazing! Which BTS member’s act of kindness inspires you most? #BTS #Jin",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:41.945274+00:00",
+      "video_id": "EydAMUb0LU0",
+      "action": "post_engagement_comment",
+      "reason": "Host did not comment, engage ARMY",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "💬 BTS topped Spotify Wrapped again! Which album do you think will dominate next year? #BTS #SpotifyWrapped",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:42.221233+00:00",
+      "video_id": "7BXTh99yfZQ",
+      "action": "refresh_video_thumbnail",
+      "reason": "Low CTR, need eye‑catching thumbnail",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=7BXTh99yfZQ&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:42.221542+00:00",
+      "video_id": "channel",
+      "action": "promote_viral_topic",
+      "reason": "",
+      "success": false,
+      "details": {
+        "success": false,
+        "message": "No topic provided."
+      }
+    },
+    {
+      "timestamp": "2026-12-06T07:31:42.221562+00:00",
+      "video_id": "HXLkSKxU8e0",
+      "action": "promote_viral_topic",
+      "reason": "Outperforming channel average (538 views, 56.38 views/hr).",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "Jin Donates 300M Won to 3 Seoul Hospitals",
         "applied": true
       }
     }
