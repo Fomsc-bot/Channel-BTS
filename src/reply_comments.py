@@ -1,33 +1,44 @@
 """
-reply_comments.py — Auto-reply to YouTube comments with BTS ARMY persona.
+reply_comments.py — Auto-reply to YouTube comments across all channel content.
 
-Uses the Gemini API (GEMINI_API_KEY — already in GitHub Secrets) to generate
-warm, humanized, natural-sounding replies from a passionate BTS ARMY perspective.
+Scans recent comments across the entire channel (Shorts & long-form videos)
+or a specific video, fetches each video's actual title/description for context,
+and uses free-tier LLMs (Groq primary via GROQ_API_KEY, Gemini fallback via
+GEMINI_API_KEY) to generate warm, relevant, human-sounding replies.
 
 Skips:
+  - Own channel comments
   - Spam / self-promo comments
   - Comments the channel has already replied to
-  - Very short comments (< 15 chars)
+  - Empty or 1-character noise
 
 Usage:
+    python src/reply_comments.py --channel-scan
     python src/reply_comments.py --video-id <YT_VIDEO_ID>
     python src/reply_comments.py --video-id <YT_VIDEO_ID> --dry-run
-    python src/reply_comments.py --auto          # reads video_id from output/upload_result.json
-    python src/reply_comments.py --channel-scan  # scan latest channel videos for unreplied comments
+    python src/reply_comments.py --auto
 """
 
 import argparse
+import base64
 import json
 import logging
 import os
 import random
 import re
-import requests
+import sys
 import time
 from pathlib import Path
-from typing import Optional, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from googleapiclient.errors import HttpError
+
+# Ensure repository root is importable when invoked as `python src/reply_comments.py`
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from src.agents.llm_client import call_free_llm_json, has_any_llm_key
 
 # ── Logging ────────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -38,128 +49,111 @@ logging.basicConfig(
 logger = logging.getLogger("reply_comments")
 
 # ── Config ─────────────────────────────────────────────────────────────────────
-MIN_COMMENT_LENGTH = 15
-MAX_REPLIES_PER_VIDEO = 10
-MAX_VIDEOS_TO_SCAN = 5
+MIN_COMMENT_LENGTH = 2
+DEFAULT_MAX_REPLIES_PER_RUN = 20
+DEFAULT_MAX_REPLIES_PER_VIDEO = 10
+DEFAULT_MAX_VIDEOS_TO_SCAN = 15
 
 SPAM_KEYWORDS = [
-    "subscribe back", "sub4sub", "check out my", "visit my channel",
-    "click here", "free money", "earn $", "http://", "bit.ly",
-    "follow me back", "promo", "discount", "giveaway", "dm me",
-    "whatsapp", "telegram", "onlyfans", "crypto", "nft",
+    "subscribe back", "sub4sub", "sub 4 sub", "check out my", "visit my channel",
+    "click here", "free money", "earn $", "http://", "https://", "bit.ly",
+    "tinyurl.com", "follow me back", "promo", "discount", "giveaway", "dm me",
+    "whatsapp", "telegram", "onlyfans", "crypto", "nft", "forex", "binary option",
 ]
 
-# ── Gemini Reply Prompt ────────────────────────────────────────────────────────
-REPLY_SYSTEM_PROMPT = """You are a real BTS ARMY who runs a fan YouTube Shorts channel called "BTS Spotlight".
-You genuinely love BTS and their music. You write replies to comments on your videos.
+# ── LLM Reply Prompt ───────────────────────────────────────────────────────────
+REPLY_SYSTEM_PROMPT = """You are a real BTS ARMY who runs the YouTube channel "BTS Spotlight".
+You genuinely love BTS and their music, and you reply to people who comment on your videos.
 
 Your personality:
-- Warm, friendly, slightly excitable but never over-the-top
-- You type like a real person, not a corporate account
-- You sometimes use lowercase for a casual vibe
-- You're knowledgeable about BTS (members, songs, albums, inside jokes)
-- You show genuine appreciation when someone comments
+- Warm, friendly, genuine, and conversational
+- You type like a real person, not a corporate brand or bot
+- You're knowledgeable about BTS (members: RM, Jin, SUGA, j-hope, Jimin, V, Jungkook; songs, albums, concerts, inside jokes)
+- You show genuine appreciation and engage with what the commenter actually wrote
 
 Rules:
-1. Keep replies SHORT — 1-2 sentences, max 25 words.
-2. Directly respond to what the person actually said.
-3. Use 1 emoji max (usually 💜 or 🫰 or 🥺 or 😭 — ARMY favorites).
+1. Directly respond to the specific point, question, reaction, or member mentioned in the comment, using the video's title/topic as context.
+2. Keep replies concise and natural: 1–2 sentences, max 30 words.
+3. Use at most 1–2 emojis (e.g., 💜, 🫰, 🥺, 😭, 🔥) and only when natural.
 4. NEVER ask people to subscribe, like, or follow.
 5. NEVER be negative about any member or any other group.
 6. NEVER mention controversy, dating rumors, military service complaints, or politics.
-7. Vary your tone — don't start every reply the same way.
-8. Sound HUMAN. Real people don't write perfectly formatted corporate responses.
-9. If someone mentions their bias, acknowledge it warmly.
-10. If the comment is in a language other than English, reply in that same language.
+7. Vary your phrasing — never use generic robotic templates.
+8. If the comment is in a language other than English, reply in that same language.
+9. Return JSON with a single key: {"reply": "..."}.
 """
 
-REPLY_USER_TEMPLATE = """The video was about: "{topic}"
+REPLY_USER_TEMPLATE = """Video title: "{video_title}"
+Video context: "{video_context}"
+Commenter ({author}) wrote: "{comment}"
 
-This fan commented: "{comment}"
-
-Write a natural, warm reply as a fellow ARMY (1-2 sentences, max 25 words, 1 emoji max). Sound like a real person, not a bot."""
-
-
-# ── Gemini API ─────────────────────────────────────────────────────────────────
-GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
+Write a relevant, natural reply (1–2 sentences, max 30 words) responding directly to {author}'s comment."""
 
 
-def _get_gemini_key() -> str:
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
-        raise EnvironmentError("GEMINI_API_KEY environment variable is not set.")
-    return key
+def _generate_relevant_reply(
+    comment_text: str,
+    video_title: str,
+    video_context: str = "",
+    author: str = "ARMY",
+) -> Optional[str]:
+    """
+    Generate a relevant, context-aware reply using free-tier LLMs
+    (Groq primary -> Gemini fallback). Returns None if generation fails.
+    """
+    if not has_any_llm_key():
+        logger.error("Neither GROQ_API_KEY nor GEMINI_API_KEY is set.")
+        return None
 
+    clean_title = (video_title or "BTS Spotlight").strip()[:150]
+    clean_context = (video_context or clean_title).strip()[:300]
+    clean_comment = comment_text.strip()[:400]
+    clean_author = (author or "ARMY").strip()[:60]
 
-def _generate_reply_gemini(comment_text: str, topic: str) -> str:
-    """Generate a humanized BTS ARMY reply using Gemini API (free tier)."""
-    api_key = _get_gemini_key()
-    prompt = REPLY_USER_TEMPLATE.format(topic=topic, comment=comment_text[:300])
+    user_prompt = REPLY_USER_TEMPLATE.format(
+        video_title=clean_title,
+        video_context=clean_context,
+        author=clean_author,
+        comment=clean_comment,
+    )
 
-    payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [{"text": REPLY_SYSTEM_PROMPT + "\n\n" + prompt}],
-            }
-        ],
-        "generationConfig": {
-            "temperature": 0.8,
-            "maxOutputTokens": 80,
-            "topP": 0.9,
+    schema = {
+        "name": "comment_reply",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "reply": {"type": "string"},
+            },
+            "required": ["reply"],
+            "additionalProperties": False,
         },
     }
 
-    for attempt in range(3):
-        try:
-            resp = requests.post(
-                f"{GEMINI_API_URL}?key={api_key}",
-                json=payload,
-                timeout=30,
-            )
-            resp.raise_for_status()
-            data = resp.json()
+    try:
+        result = call_free_llm_json(
+            system_prompt=REPLY_SYSTEM_PROMPT,
+            user_prompt=user_prompt,
+            json_schema=schema,
+            temperature=0.75,
+            max_tokens=160,
+        )
+        reply = str(result.get("reply", "")).strip()
+        reply = reply.strip('"').strip("'").strip()
+        # Normalize accidental multi-line whitespace into clean single spaces
+        reply = re.sub(r"\s+", " ", reply)
+        if reply:
+            logger.info(f"💬 Generated reply: {reply}")
+            return reply
+        logger.warning("LLM returned an empty reply.")
+    except Exception as exc:
+        logger.error(f"Failed to generate reply via LLM: {exc}")
 
-            # Extract text from Gemini response
-            candidates = data.get("candidates", [])
-            if candidates:
-                parts = candidates[0].get("content", {}).get("parts", [])
-                if parts:
-                    reply = parts[0].get("text", "").strip()
-                    # Clean up: remove quotes Gemini sometimes wraps around replies
-                    reply = reply.strip('"').strip("'").strip()
-                    if reply:
-                        logger.info(f"💬 Generated reply: {reply}")
-                        return reply
-
-            logger.warning(f"Gemini returned empty reply on attempt {attempt + 1}")
-
-        except requests.exceptions.HTTPError as e:
-            if e.response is not None and e.response.status_code == 429:
-                wait = 5 * (attempt + 1)
-                logger.warning(f"Gemini rate limited, waiting {wait}s...")
-                time.sleep(wait)
-            else:
-                logger.warning(f"Gemini API error on attempt {attempt + 1}: {e}")
-                time.sleep(2)
-        except Exception as e:
-            logger.warning(f"Gemini request failed on attempt {attempt + 1}: {e}")
-            time.sleep(2)
-
-    # Fallback: pick a generic warm reply if Gemini fails completely
-    return random.choice([
-        "thank you so much for watching! 💜",
-        "this made my day, thank you ARMY 💜",
-        "you're the best, thanks for the love! 🫰",
-        "ahhh thank you for commenting! 💜",
-    ])
+    return None
 
 
 # ── YouTube helpers ────────────────────────────────────────────────────────────
 
 def _get_youtube_service():
-    """Build YouTube API service with comment scopes."""
-    import base64
+    """Build YouTube API service from YOUTUBE_CREDENTIALS_JSON."""
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
 
@@ -177,19 +171,19 @@ def _get_youtube_service():
 
     # Support flat or nested credential formats
     if "refresh_token" in creds_data:
-        inner = creds_data
+        inner = dict(creds_data)
     elif "installed" in creds_data:
-        inner = creds_data["installed"]
+        inner = dict(creds_data["installed"])
         inner["refresh_token"] = creds_data.get("refresh_token", inner.get("refresh_token"))
     elif "web" in creds_data:
-        inner = creds_data["web"]
+        inner = dict(creds_data["web"])
         inner["refresh_token"] = creds_data.get("refresh_token", inner.get("refresh_token"))
     else:
-        logger.error("Cannot determine credential structure.")
+        logger.error("Cannot determine credential structure in YOUTUBE_CREDENTIALS_JSON.")
         return None
 
     if not inner.get("refresh_token"):
-        logger.error("No refresh_token found in credentials.")
+        logger.error("No refresh_token found in YOUTUBE_CREDENTIALS_JSON.")
         return None
 
     credentials = Credentials(
@@ -203,45 +197,232 @@ def _get_youtube_service():
     return build("youtube", "v3", credentials=credentials)
 
 
-def _get_channel_id(youtube) -> Optional[str]:
-    """Get the authenticated channel's ID."""
+def _get_channel_info(youtube) -> Tuple[Optional[str], Optional[str]]:
+    """Return (channel_id, uploads_playlist_id) for the authenticated channel."""
     try:
-        resp = youtube.channels().list(part="id", mine=True).execute()
+        resp = youtube.channels().list(part="id,contentDetails", mine=True).execute()
         items = resp.get("items", [])
         if items:
-            return items[0]["id"]
+            item = items[0]
+            channel_id = item.get("id")
+            uploads_id = (
+                item.get("contentDetails", {})
+                .get("relatedPlaylists", {})
+                .get("uploads")
+            )
+            return channel_id, uploads_id
     except HttpError as e:
-        logger.error(f"Failed to get channel ID: {e}")
-    return None
+        logger.error(f"Failed to get channel info: {e}")
+    except Exception as e:
+        logger.error(f"Unexpected error getting channel info: {e}")
+    return None, None
 
 
-def _get_recent_video_ids(youtube, channel_id: str, max_results: int = 5) -> List[str]:
-    """Get the most recent video IDs from the channel."""
+def _get_recent_video_ids_from_uploads(
+    youtube, uploads_playlist_id: str, max_results: int = DEFAULT_MAX_VIDEOS_TO_SCAN
+) -> List[str]:
+    """Get recent uploaded video IDs using the uploads playlist (1 quota unit)."""
     try:
-        resp = youtube.search().list(
-            part="id",
-            channelId=channel_id,
-            order="date",
-            maxResults=max_results,
-            type="video",
+        resp = youtube.playlistItems().list(
+            part="contentDetails",
+            playlistId=uploads_playlist_id,
+            maxResults=min(50, max_results),
         ).execute()
-        return [item["id"]["videoId"] for item in resp.get("items", []) if item["id"].get("videoId")]
+        return [
+            item["contentDetails"]["videoId"]
+            for item in resp.get("items", [])
+            if item.get("contentDetails", {}).get("videoId")
+        ]
     except HttpError as e:
-        logger.error(f"Failed to list channel videos: {e}")
+        logger.error(f"Failed to list uploads playlist items: {e}")
         return []
 
 
+def _fetch_video_metadata_map(youtube, video_ids: List[str]) -> Dict[str, Dict[str, str]]:
+    """Batch-fetch video titles and descriptions for accurate reply context."""
+    meta_map: Dict[str, Dict[str, str]] = {}
+    unique_ids = [vid for vid in dict.fromkeys(video_ids) if vid]
+    if not unique_ids:
+        return meta_map
+
+    for i in range(0, len(unique_ids), 50):
+        batch = unique_ids[i : i + 50]
+        try:
+            resp = youtube.videos().list(
+                part="snippet",
+                id=",".join(batch),
+            ).execute()
+            for item in resp.get("items", []):
+                vid = item.get("id")
+                snippet = item.get("snippet", {})
+                if vid:
+                    meta_map[vid] = {
+                        "title": snippet.get("title", "BTS Spotlight"),
+                        "description": snippet.get("description", ""),
+                    }
+        except HttpError as e:
+            logger.warning(f"Failed to fetch video metadata for batch: {e}")
+
+    return meta_map
+
+
 def _is_spam(comment_text: str) -> bool:
-    """Return True if the comment looks like spam."""
-    lower = comment_text.lower()
+    """Return True if the comment looks like spam or empty noise."""
+    cleaned = (comment_text or "").strip()
+    if len(cleaned) < MIN_COMMENT_LENGTH:
+        logger.info(f"⏭️  Skipping very short comment: '{cleaned}'")
+        return True
+
+    lower = cleaned.lower()
     for kw in SPAM_KEYWORDS:
         if kw in lower:
-            logger.info(f"⏭️  Skipping spam (matched '{kw}'): {comment_text[:50]}")
+            logger.info(f"⏭️  Skipping spam (matched '{kw}'): {cleaned[:50]}")
             return True
-    if len(comment_text.strip()) < MIN_COMMENT_LENGTH:
-        logger.info(f"⏭️  Skipping short comment: '{comment_text[:40]}'")
-        return True
     return False
+
+
+def _has_channel_replied(
+    youtube, thread: dict, channel_id: Optional[str]
+) -> bool:
+    """Return True if our channel has already replied to this comment thread."""
+    if not channel_id:
+        return False
+
+    snippet = thread.get("snippet", {})
+    comment_id = snippet.get("topLevelComment", {}).get("id")
+    replies_data = thread.get("replies", {}).get("comments", [])
+
+    for reply in replies_data:
+        reply_channel = reply.get("snippet", {}).get("authorChannelId", {}).get("value", "")
+        if reply_channel == channel_id:
+            return True
+
+    # If totalReplyCount exceeds inline replies returned by commentThreads, check via comments.list
+    if comment_id and snippet.get("totalReplyCount", 0) > len(replies_data):
+        try:
+            all_replies = youtube.comments().list(
+                part="snippet",
+                parentId=comment_id,
+                maxResults=100,
+                textFormat="plainText",
+            ).execute()
+            for r in all_replies.get("items", []):
+                rc = r.get("snippet", {}).get("authorChannelId", {}).get("value", "")
+                if rc == channel_id:
+                    return True
+        except HttpError as e:
+            logger.warning(f"Could not verify full replies for {comment_id}: {e}")
+
+    return False
+
+
+def _process_comment_thread(
+    youtube,
+    thread: dict,
+    channel_id: Optional[str],
+    video_id: str,
+    video_title: str,
+    video_context: str,
+    dry_run: bool,
+    seen_comment_ids: set,
+) -> Optional[dict]:
+    """Evaluate a single comment thread and post/dry-run a reply if appropriate."""
+    snippet = thread.get("snippet", {})
+    top_wrapper = snippet.get("topLevelComment", {})
+    comment_id = top_wrapper.get("id")
+    top_comment = top_wrapper.get("snippet", {})
+
+    if not comment_id or comment_id in seen_comment_ids:
+        return None
+    seen_comment_ids.add(comment_id)
+
+    comment_text = top_comment.get("textDisplay", "") or top_comment.get("textOriginal", "")
+    author = top_comment.get("authorDisplayName", "Someone")
+    author_channel = top_comment.get("authorChannelId", {}).get("value", "")
+
+    # Skip our own comments
+    if channel_id and author_channel == channel_id:
+        logger.info(f"⏭️  Skipping own comment by {author}")
+        return None
+
+    # Skip spam or empty noise
+    if _is_spam(comment_text):
+        return None
+
+    # Skip threads we already replied to
+    if _has_channel_replied(youtube, thread, channel_id):
+        logger.info(f"⏭️  Already replied to {author}: '{comment_text[:40]}...'")
+        return None
+
+    logger.info(f"💬 [{video_id}] {author}: '{comment_text[:80]}'")
+    reply_text = _generate_relevant_reply(
+        comment_text=comment_text,
+        video_title=video_title,
+        video_context=video_context,
+        author=author,
+    )
+    if not reply_text:
+        return {
+            "video_id": video_id,
+            "video_title": video_title,
+            "comment_id": comment_id,
+            "author": author,
+            "comment": comment_text,
+            "reply": None,
+            "posted": False,
+            "error": "Failed to generate relevant reply via LLM",
+        }
+
+    if dry_run:
+        logger.info(f"[DRY RUN] Would reply → {reply_text}")
+        return {
+            "video_id": video_id,
+            "video_title": video_title,
+            "comment_id": comment_id,
+            "author": author,
+            "comment": comment_text,
+            "reply": reply_text,
+            "posted": False,
+            "dry_run": True,
+        }
+
+    try:
+        youtube.comments().insert(
+            part="snippet",
+            body={
+                "snippet": {
+                    "parentId": comment_id,
+                    "textOriginal": reply_text,
+                }
+            },
+        ).execute()
+
+        logger.info(f"✅ Replied to {author}: {reply_text}")
+        delay = random.uniform(2.0, 5.0)
+        logger.info(f"⏳ Waiting {delay:.1f}s before next reply...")
+        time.sleep(delay)
+
+        return {
+            "video_id": video_id,
+            "video_title": video_title,
+            "comment_id": comment_id,
+            "author": author,
+            "comment": comment_text,
+            "reply": reply_text,
+            "posted": True,
+        }
+    except HttpError as e:
+        logger.error(f"❌ Failed to reply to {author}: {e}")
+        return {
+            "video_id": video_id,
+            "video_title": video_title,
+            "comment_id": comment_id,
+            "author": author,
+            "comment": comment_text,
+            "reply": reply_text,
+            "posted": False,
+            "error": str(e),
+        }
 
 
 def fetch_and_reply_comments(
@@ -249,250 +430,262 @@ def fetch_and_reply_comments(
     video_id: str,
     topic: str = "BTS",
     dry_run: bool = False,
+    video_description: str = "",
+    max_replies: int = DEFAULT_MAX_REPLIES_PER_VIDEO,
+    channel_id: Optional[str] = None,
 ) -> List[dict]:
     """
-    Fetch comments on video_id, skip already-replied ones,
-    generate natural ARMY replies, and post them.
+    Fetch comments on video_id, skip already-replied/spam ones,
+    generate relevant replies grounded in the video's title/description, and post them.
     """
     logger.info(f"📺 Processing comments for video: {video_id}")
-    results = []
+    results: List[dict] = []
     replied_count = 0
+    seen_comment_ids: set = set()
 
-    # Get our channel ID so we can detect our own replies
-    channel_id = _get_channel_id(youtube)
-    if channel_id:
-        logger.info(f"Channel ID: {channel_id}")
+    if channel_id is None:
+        channel_id, _ = _get_channel_info(youtube)
+        if channel_id:
+            logger.info(f"Channel ID: {channel_id}")
 
-    # Fetch comment threads
+    # Fetch actual video title/description if not provided
+    video_title = topic
+    video_context = video_description
+    if not video_description or topic in ("BTS", "BTS updates and highlights"):
+        meta_map = _fetch_video_metadata_map(youtube, [video_id])
+        if video_id in meta_map:
+            video_title = meta_map[video_id]["title"] or video_title
+            video_context = meta_map[video_id]["description"] or video_context
+
     try:
         response = youtube.commentThreads().list(
             part="snippet,replies",
             videoId=video_id,
-            maxResults=min(100, MAX_REPLIES_PER_VIDEO * 5),
-            order="relevance",
+            maxResults=min(100, max_replies * 5),
+            order="time",
             textFormat="plainText",
         ).execute()
     except HttpError as e:
         if "commentsDisabled" in str(e):
             logger.warning(f"Comments disabled on video {video_id}.")
         else:
-            logger.error(f"Failed to fetch comments: {e}")
+            logger.error(f"Failed to fetch comments for {video_id}: {e}")
         return results
 
     threads = response.get("items", [])
-    logger.info(f"Found {len(threads)} comment threads.")
+    logger.info(f"Found {len(threads)} comment thread(s) on {video_id}.")
 
     for thread in threads:
-        if replied_count >= MAX_REPLIES_PER_VIDEO:
-            logger.info(f"Reached max replies ({MAX_REPLIES_PER_VIDEO}), stopping.")
+        if replied_count >= max_replies:
+            logger.info(f"Reached max replies ({max_replies}) for {video_id}, stopping.")
             break
 
-        snippet = thread["snippet"]
-        top_comment = snippet["topLevelComment"]["snippet"]
-        comment_id = snippet["topLevelComment"]["id"]
-        comment_text = top_comment.get("textDisplay", "")
-        author = top_comment.get("authorDisplayName", "Someone")
-        author_channel = top_comment.get("authorChannelId", {}).get("value", "")
+        outcome = _process_comment_thread(
+            youtube=youtube,
+            thread=thread,
+            channel_id=channel_id,
+            video_id=video_id,
+            video_title=video_title,
+            video_context=video_context,
+            dry_run=dry_run,
+            seen_comment_ids=seen_comment_ids,
+        )
+        if outcome is not None:
+            results.append(outcome)
+            if outcome.get("posted") or outcome.get("dry_run"):
+                replied_count += 1
 
-        # Skip our own comments
-        if channel_id and author_channel == channel_id:
-            logger.info(f"⏭️  Skipping own comment by {author}")
-            continue
+    logger.info(f"💜 Finished {video_id}: {replied_count} reply/replies processed.")
+    return results
 
-        # Skip spam
-        if _is_spam(comment_text):
-            continue
 
-        # Check if we already replied to this comment thread
-        already_replied = False
-        if channel_id:
-            replies_data = thread.get("replies", {}).get("comments", [])
-            for reply in replies_data:
-                reply_channel = reply.get("snippet", {}).get("authorChannelId", {}).get("value", "")
-                if reply_channel == channel_id:
-                    already_replied = True
-                    break
+def scan_channel_and_reply(
+    youtube,
+    channel_id: str,
+    uploads_playlist_id: Optional[str] = None,
+    max_replies: int = DEFAULT_MAX_REPLIES_PER_RUN,
+    dry_run: bool = False,
+) -> List[dict]:
+    """
+    Scan all recent comments across the entire channel (any video: Shorts or long-form)
+    using `allThreadsRelatedToChannelId`, then fall back to recent uploads if needed.
+    """
+    logger.info(f"🔍 Scanning all recent comments across channel {channel_id}...")
+    results: List[dict] = []
+    replied_count = 0
+    seen_comment_ids: set = set()
 
-            # If replies weren't fully loaded, check via API for threads with many replies
-            if not already_replied and snippet.get("totalReplyCount", 0) > len(replies_data):
-                try:
-                    all_replies = youtube.comments().list(
-                        part="snippet",
-                        parentId=comment_id,
-                        maxResults=100,
-                        textFormat="plainText",
-                    ).execute()
-                    for r in all_replies.get("items", []):
-                        rc = r.get("snippet", {}).get("authorChannelId", {}).get("value", "")
-                        if rc == channel_id:
-                            already_replied = True
-                            break
-                except HttpError:
-                    pass
+    # 1. Fetch recent comment threads across ANY video on the channel (1 quota unit)
+    all_threads: List[dict] = []
+    try:
+        page_token = None
+        for _ in range(3):  # Up to 300 most recent threads across the channel
+            kwargs: Dict[str, Any] = {
+                "part": "snippet,replies",
+                "allThreadsRelatedToChannelId": channel_id,
+                "maxResults": 100,
+                "order": "time",
+                "textFormat": "plainText",
+            }
+            if page_token:
+                kwargs["pageToken"] = page_token
+            resp = youtube.commentThreads().list(**kwargs).execute()
+            items = resp.get("items", [])
+            all_threads.extend(items)
+            page_token = resp.get("nextPageToken")
+            if not page_token or len(items) < 100:
+                break
+        logger.info(f"Fetched {len(all_threads)} channel-wide comment thread(s).")
+    except HttpError as e:
+        logger.warning(f"Channel-wide commentThreads query failed ({e}); will scan recent uploads.")
 
-        if already_replied:
-            logger.info(f"⏭️  Already replied to {author}: '{comment_text[:40]}...'")
-            continue
+    if all_threads:
+        # Batch-fetch video titles & descriptions so every reply matches its exact video
+        video_ids = [
+            t.get("snippet", {}).get("videoId", "")
+            for t in all_threads
+            if t.get("snippet", {}).get("videoId")
+        ]
+        meta_map = _fetch_video_metadata_map(youtube, video_ids)
 
-        # Generate reply
-        logger.info(f"💬 {author}: '{comment_text[:60]}'")
-        reply_text = _generate_reply_gemini(comment_text, topic)
+        for thread in all_threads:
+            if replied_count >= max_replies:
+                logger.info(f"Reached max replies per run ({max_replies}), stopping.")
+                break
 
-        if dry_run:
-            logger.info(f"[DRY RUN] Would reply → {reply_text}")
-            results.append({
-                "video_id": video_id,
-                "comment_id": comment_id,
-                "author": author,
-                "comment": comment_text,
-                "reply": reply_text,
-                "posted": False,
-                "dry_run": True,
-            })
-            replied_count += 1
-            continue
+            vid = thread.get("snippet", {}).get("videoId", "")
+            meta = meta_map.get(vid, {})
+            video_title = meta.get("title", "BTS Spotlight")
+            video_context = meta.get("description", "")
 
-        # Post the reply
-        try:
-            youtube.comments().insert(
-                part="snippet",
-                body={
-                    "snippet": {
-                        "parentId": comment_id,
-                        "textOriginal": reply_text,
-                    }
-                },
-            ).execute()
+            outcome = _process_comment_thread(
+                youtube=youtube,
+                thread=thread,
+                channel_id=channel_id,
+                video_id=vid or "channel",
+                video_title=video_title,
+                video_context=video_context,
+                dry_run=dry_run,
+                seen_comment_ids=seen_comment_ids,
+            )
+            if outcome is not None:
+                results.append(outcome)
+                if outcome.get("posted") or outcome.get("dry_run"):
+                    replied_count += 1
 
-            logger.info(f"✅ Replied to {author}: {reply_text}")
-            results.append({
-                "video_id": video_id,
-                "comment_id": comment_id,
-                "author": author,
-                "comment": comment_text,
-                "reply": reply_text,
-                "posted": True,
-            })
-            replied_count += 1
+    # 2. If still under quota/limit and we have uploads playlist, also check recent uploads
+    if replied_count < max_replies and uploads_playlist_id and not all_threads:
+        recent_vids = _get_recent_video_ids_from_uploads(
+            youtube, uploads_playlist_id, DEFAULT_MAX_VIDEOS_TO_SCAN
+        )
+        logger.info(f"Fallback scanning {len(recent_vids)} recent uploaded video(s)...")
+        meta_map = _fetch_video_metadata_map(youtube, recent_vids)
+        for vid in recent_vids:
+            if replied_count >= max_replies:
+                break
+            meta = meta_map.get(vid, {})
+            vid_results = fetch_and_reply_comments(
+                youtube=youtube,
+                video_id=vid,
+                topic=meta.get("title", "BTS Spotlight"),
+                video_description=meta.get("description", ""),
+                dry_run=dry_run,
+                max_replies=max_replies - replied_count,
+                channel_id=channel_id,
+            )
+            results.extend(vid_results)
+            replied_count += sum(1 for r in vid_results if r.get("posted") or r.get("dry_run"))
 
-            # Humanized delay between replies (2–6 seconds)
-            delay = random.uniform(2.0, 6.0)
-            logger.info(f"⏳ Waiting {delay:.1f}s before next reply...")
-            time.sleep(delay)
-
-        except HttpError as e:
-            logger.error(f"❌ Failed to reply to {author}: {e}")
-            results.append({
-                "video_id": video_id,
-                "comment_id": comment_id,
-                "author": author,
-                "comment": comment_text,
-                "reply": reply_text,
-                "posted": False,
-                "error": str(e),
-            })
-
-    logger.info(f"💜 Finished: replied to {replied_count} comments on video {video_id}")
     return results
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser(
-        description="Auto-reply to YouTube comments as a BTS ARMY using Gemini."
+        description="Auto-reply to YouTube comments across all channel content."
     )
-    parser.add_argument("--video-id", default=None, help="YouTube video ID to reply to")
-    parser.add_argument("--auto", action="store_true",
-                        help="Read video ID from output/upload_result.json")
-    parser.add_argument("--channel-scan", action="store_true",
-                        help="Scan latest channel videos for unreplied comments")
+    parser.add_argument("--video-id", default=None, help="Specific YouTube video ID to reply to")
+    parser.add_argument(
+        "--auto",
+        action="store_true",
+        help="Read video ID from output/upload_result.json (falls back to --channel-scan)",
+    )
+    parser.add_argument(
+        "--channel-scan",
+        action="store_true",
+        help="Scan all recent comments across the entire channel (default if no --video-id)",
+    )
+    parser.add_argument("--max-replies", type=int, default=DEFAULT_MAX_REPLIES_PER_RUN,
+                        help="Maximum number of replies to post per run")
     parser.add_argument("--output", default="output/", help="Output directory")
     parser.add_argument("--dry-run", action="store_true",
                         help="Generate replies but don't post them")
     args = parser.parse_args()
 
-    # Build YouTube service
     youtube = _get_youtube_service()
-    if youtube is None and not args.dry_run:
-        logger.error("No YouTube credentials — cannot fetch/post comments.")
-        return
+    if youtube is None:
+        logger.error("No valid YouTube credentials (YOUTUBE_CREDENTIALS_JSON) — cannot fetch comments.")
+        sys.exit(0 if args.dry_run else 1)
+
+    channel_id, uploads_playlist_id = _get_channel_info(youtube)
+    if not channel_id:
+        logger.error("Could not authenticate/fetch channel ID. Check YOUTUBE_CREDENTIALS_JSON expiry or scopes.")
+        sys.exit(0 if args.dry_run else 1)
 
     output_dir = Path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    all_results = []
+    all_results: List[dict] = []
+    target_video_id = (args.video_id or "").strip()
 
-    # Determine which videos to process
-    video_ids = []
-
-    if args.video_id:
-        video_ids = [args.video_id]
-
-    elif args.auto:
-        # Try to load from upload_result.json
+    if not target_video_id and args.auto:
         result_file = output_dir / "upload_result.json"
         if result_file.exists():
-            with open(result_file) as f:
+            with open(result_file, encoding="utf-8") as f:
                 upload_result = json.load(f)
             vid = upload_result.get("video_id", "")
             if vid and vid not in ("DRY_RUN_NO_UPLOAD", "NO_CREDENTIALS"):
-                video_ids = [vid]
+                target_video_id = vid
                 logger.info(f"Loaded video ID from upload_result.json: {vid}")
             else:
-                logger.warning(f"upload_result.json has no valid video ID ('{vid}').")
+                logger.warning(f"upload_result.json has no valid video ID ('{vid}') — falling back to channel scan.")
         else:
             logger.warning("upload_result.json not found — falling back to channel scan.")
-            args.channel_scan = True
 
-    if args.channel_scan or (not video_ids and not args.video_id):
-        # Scan latest channel videos
-        logger.info("🔍 Scanning latest channel videos for unreplied comments...")
-        channel_id = _get_channel_id(youtube)
-        if channel_id:
-            video_ids = _get_recent_video_ids(youtube, channel_id, MAX_VIDEOS_TO_SCAN)
-            logger.info(f"Found {len(video_ids)} recent videos to scan.")
-        else:
-            logger.error("Could not determine channel ID for scanning.")
-
-    if not video_ids:
-        logger.warning("No video IDs to process. Exiting.")
-        return
-
-    # Load topic from script.json if available
-    topic = "BTS updates and highlights"
-    script_path = output_dir / "script.json"
-    if script_path.exists():
-        try:
-            with open(script_path) as f:
-                script_data = json.load(f)
-            topic = script_data.get("hook_text") or script_data.get("title", topic)
-        except Exception:
-            pass
-
-    # Process each video
-    for vid in video_ids:
-        logger.info(f"\n{'='*50}")
-        logger.info(f"Processing video: https://youtube.com/shorts/{vid}")
-        logger.info(f"{'='*50}")
-
-        results = fetch_and_reply_comments(
+    if target_video_id:
+        all_results = fetch_and_reply_comments(
             youtube=youtube,
-            video_id=vid,
-            topic=topic,
+            video_id=target_video_id,
+            dry_run=args.dry_run,
+            max_replies=args.max_replies,
+            channel_id=channel_id,
+        )
+    else:
+        all_results = scan_channel_and_reply(
+            youtube=youtube,
+            channel_id=channel_id,
+            uploads_playlist_id=uploads_playlist_id,
+            max_replies=args.max_replies,
             dry_run=args.dry_run,
         )
-        all_results.extend(results)
 
-    # Save results
     out_path = output_dir / "comment_replies.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(all_results, f, indent=2, ensure_ascii=False)
 
     total_posted = sum(1 for r in all_results if r.get("posted"))
     total_dry = sum(1 for r in all_results if r.get("dry_run"))
-    logger.info(f"\n💜 Summary: {total_posted} replies posted, {total_dry} dry-run, "
-                f"{len(all_results)} total across {len(video_ids)} video(s)")
+    total_errors = sum(1 for r in all_results if r.get("error"))
+    logger.info(
+        f"\n💜 Summary: {total_posted} replies posted, {total_dry} dry-run, "
+        f"{total_errors} error(s), {len(all_results)} total processed"
+    )
     logger.info(f"Reply log saved → {out_path}")
+
+    # Fail the workflow if every attempted reply errored out (e.g., all LLM keys invalid/missing)
+    if all_results and total_posted == 0 and total_dry == 0 and total_errors > 0:
+        logger.error("All comment reply attempts failed.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

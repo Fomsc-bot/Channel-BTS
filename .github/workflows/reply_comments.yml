@@ -2,13 +2,17 @@ name: "💬 BTS Spotlight — Auto Comment Replies"
 
 on:
   schedule:
-    - cron: "0 17 * * *"   # 5:00 PM UTC — after daily upload
+    - cron: "0 */3 * * *"   # Every 3 hours — reply to new comments across all channel content
   workflow_dispatch:
     inputs:
       video_id:
-        description: "YouTube Video ID to reply to (blank = scan recent videos)"
+        description: "YouTube Video ID to reply to (blank = scan all channel comments)"
         required: false
         default: ""
+      max_replies:
+        description: "Maximum replies to post in this run"
+        required: false
+        default: "20"
       dry_run:
         description: "Dry run (generate replies but don't post)"
         required: false
@@ -40,42 +44,39 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # ── 4. Download latest pipeline artifacts ─────────────────────────────
-      - name: "📥 Download latest upload result"
-        uses: dawidd6/action-download-artifact@v6
-        with:
-          workflow: daily_upload.yml
-          name_is_regexp: true
-          name: "pipeline-output-.*"
-          path: output/
-          if_no_artifact_found: ignore
-        continue-on-error: true
-
-      # ── 5. Run comment reply module ────────────────────────────────────────
+      # ── 4. Run comment reply module ────────────────────────────────────────
       - name: "💬 Post Comment Replies"
         env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_CREDENTIALS_JSON: ${{ secrets.YOUTUBE_CREDENTIALS_JSON }}
         run: |
-          FLAGS=""
+          ARGS=()
 
-          if [ -n "${{ github.event.inputs.video_id }}" ]; then
-            FLAGS="--video-id ${{ github.event.inputs.video_id }}"
-          elif [ -f "output/upload_result.json" ]; then
-            echo "Found upload_result.json from last daily run — using --auto"
-            FLAGS="--auto"
+          VIDEO_ID="${{ github.event.inputs.video_id }}"
+          MAX_REPLIES="${{ github.event.inputs.max_replies }}"
+          DRY_RUN="${{ github.event.inputs.dry_run }}"
+
+          if [ -n "$VIDEO_ID" ]; then
+            echo "Replying to comments on video: $VIDEO_ID"
+            ARGS+=(--video-id "$VIDEO_ID")
           else
-            echo "No upload_result.json found — scanning recent channel videos"
-            FLAGS="--channel-scan"
+            echo "Scanning recent comments across all channel content"
+            ARGS+=(--channel-scan)
           fi
 
-          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
-            FLAGS="$FLAGS --dry-run"
+          if [ -n "$MAX_REPLIES" ]; then
+            ARGS+=(--max-replies "$MAX_REPLIES")
           fi
 
-          python src/reply_comments.py $FLAGS
+          if [ "$DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
 
-      # ── 6. Upload reply log ────────────────────────────────────────────────
+          python src/reply_comments.py "${ARGS[@]}"
+
+      # ── 5. Upload reply log ────────────────────────────────────────────────
       - name: "📎 Upload reply log"
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,9 +86,9 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-      # ── 7. Failure notice ──────────────────────────────────────────────────
+      # ── 6. Failure notice ──────────────────────────────────────────────────
       - name: "❌ Report Failure"
         if: failure()
         run: |
           echo "::error title=Comment Reply Failed::Auto-comment reply workflow failed."
-          echo "::error::Check GEMINI_API_KEY quota or YOUTUBE_CREDENTIALS_JSON expiry."
+          echo "::error::Check GROQ_API_KEY / GEMINI_API_KEY quota or YOUTUBE_CREDENTIALS_JSON expiry."
