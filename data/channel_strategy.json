@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "updated_at": "2026-12-06T07:31:42.221566+00:00",
+  "updated_at": "2026-12-06T20:30:35.678183+00:00",
   "channel_benchmarks": {
-    "avg_views": 351.42,
-    "avg_likes": 18.08,
-    "avg_comments": 0.92,
-    "avg_engagement_rate": 0.0329,
-    "avg_view_velocity_per_hour": 13.0,
+    "avg_views": 317.0,
+    "avg_likes": 14.64,
+    "avg_comments": 1.45,
+    "avg_engagement_rate": 0.0737,
+    "avg_view_velocity_per_hour": 11.06,
     "videos_analyzed": 12
   },
   "audio_preferences": {
@@ -41,6 +41,12 @@
     ]
   },
   "priority_topics": [
+    {
+      "topic": "Jin’s 300M Won Donation – Behind the Scenes",
+      "source_video_id": "HXLkSKxU8e0",
+      "created_at": "2026-12-06T20:30:32.424498+00:00",
+      "consumed": false
+    },
     {
       "topic": "Follow-up reaction & deeper facts on: BTS Light‑Stick Pop‑Up: 14 K‑Pop Stars in Seoul",
       "source_video_id": "d4mbsn7eyHk",
@@ -456,6 +462,113 @@
       "details": {
         "success": true,
         "promoted_topic": "Jin Donates 300M Won to 3 Seoul Hospitals",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:30.164463+00:00",
+      "video_id": "41ika2C370U",
+      "action": "post_engagement_comment",
+      "reason": "Host did not comment, need ARMY engagement",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Hey ARMY! What’s your favorite BTS album? Let’s chat in the comments!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:30.728996+00:00",
+      "video_id": "o2xvypVQQqU",
+      "action": "post_engagement_comment",
+      "reason": "Host did not comment, need ARMY engagement",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Which BTS light‑stick design would you love to see next? Drop your ideas below!",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:31.588209+00:00",
+      "video_id": "1hBwaz02nYs",
+      "action": "update_video_metadata",
+      "reason": "Underperforming longform, needs better title and tags",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "Jin’s 300M Won Gift: How ARIRANG Became a Hospital Hero",
+        "new_title": "Jin’s 300M Won Gift: BTS Hospital Hero Story",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:31.966714+00:00",
+      "video_id": "8O_D9toyBcg",
+      "action": "update_video_metadata",
+      "reason": "Underperforming longform, needs better title and tags",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS ARIRANG: No. 2 Spotify Album & No. 26 Rolling Stone 2026",
+        "new_title": "BTS ARIRANG: Spotify #2 & Rolling Stone #26 2026",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:32.208409+00:00",
+      "video_id": "1hBwaz02nYs",
+      "action": "refresh_video_thumbnail",
+      "reason": "Low CTR longform, new thumbnail needed",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=1hBwaz02nYs&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:32.424400+00:00",
+      "video_id": "8O_D9toyBcg",
+      "action": "refresh_video_thumbnail",
+      "reason": "Low CTR longform, new thumbnail needed",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=8O_D9toyBcg&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:33.653894+00:00",
+      "video_id": "HXLkSKxU8e0",
+      "action": "trigger_followup_short",
+      "reason": "Viral short, create follow‑up angle",
+      "success": true,
+      "details": {
+        "success": true,
+        "queued_topic": "Jin’s 300M Won Donation – Behind the Scenes",
+        "workflow_dispatched": true,
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:34.410378+00:00",
+      "video_id": "1hBwaz02nYs",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "What’s your favorite BTS hospital moment? ❤️",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-06T20:30:35.678164+00:00",
+      "video_id": "8O_D9toyBcg",
+      "action": "post_engagement_comment",
+      "reason": "Boost early engagement signals by starting a fan discussion thread.",
+      "success": true,
+      "details": {
+        "success": true,
+        "comment": "Which song from the album hits you the hardest right now? 🎧",
         "applied": true
       }
     }
