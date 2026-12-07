@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "updated_at": "2026-12-06T20:30:35.678183+00:00",
+  "updated_at": "2026-12-07T08:09:42.044640+00:00",
   "channel_benchmarks": {
-    "avg_views": 317.0,
-    "avg_likes": 14.64,
-    "avg_comments": 1.45,
-    "avg_engagement_rate": 0.0737,
-    "avg_view_velocity_per_hour": 11.06,
+    "avg_views": 382.83,
+    "avg_likes": 14.5,
+    "avg_comments": 1.67,
+    "avg_engagement_rate": 0.0333,
+    "avg_view_velocity_per_hour": 13.32,
     "videos_analyzed": 12
   },
   "audio_preferences": {
@@ -23,12 +23,14 @@
     "shorts_min_words": 45,
     "shorts_max_words": 65,
     "preferred_hook_styles": [
+      "Chart‑Climbing Highlight",
       "Showcase exclusive designs",
       "Highlighting record‑breaking chart positions",
       "Open on the most surprising concrete fact or number in the first 3 seconds",
       "Lead with the member name and specific achievement or moment"
     ],
     "winning_title_patterns": [
+      "BTS Tops Billboard World Albums Chart – BTS News",
       "BTS Light‑Stick Pop‑Up: 14 Official Sticks Revealed",
       "BTS Secures No. 2 Album Spot on Spotify Wrapped 2026",
       "{Member/BTS}: {Specific Surprising Payoff}",
@@ -55,6 +57,14 @@
     }
   ],
   "top_performing_videos": [
+    {
+      "video_id": "41ika2C370U",
+      "title": "BTS Tops Billboard World Albums Chart",
+      "views": 891,
+      "views_per_hour": 70.2,
+      "engagement_rate": 0.0146,
+      "recorded_at": "2026-12-07T08:09:42.044556+00:00"
+    },
     {
       "video_id": "HXLkSKxU8e0",
       "title": "Jin Donates 300M Won to 3 Seoul Hospitals",
@@ -569,6 +579,61 @@
       "details": {
         "success": true,
         "comment": "Which song from the album hits you the hardest right now? 🎧",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-07T08:09:41.137589+00:00",
+      "video_id": "o2xvypVQQqU",
+      "action": "update_video_metadata",
+      "reason": "Short underperforming, low views and likes",
+      "success": true,
+      "details": {
+        "success": true,
+        "old_title": "BTS Light‑Stick Pop‑Up: 14 Official Sticks Revealed",
+        "new_title": "BTS Light‑Stick Pop‑Up: 14 Official Sticks Revealed – ARMY E",
+        "applied": true
+      }
+    },
+    {
+      "timestamp": "2026-12-07T08:09:41.454385+00:00",
+      "video_id": "1hBwaz02nYs",
+      "action": "refresh_video_thumbnail",
+      "reason": "Longform underperforming, CTR boost needed",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=1hBwaz02nYs&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-07T08:09:41.759423+00:00",
+      "video_id": "8O_D9toyBcg",
+      "action": "refresh_video_thumbnail",
+      "reason": "Longform underperforming, CTR boost needed",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=8O_D9toyBcg&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-07T08:09:42.044461+00:00",
+      "video_id": "7BXTh99yfZQ",
+      "action": "refresh_video_thumbnail",
+      "reason": "Longform underperforming, CTR boost needed",
+      "success": false,
+      "details": {
+        "error": "<HttpError 403 when requesting https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=7BXTh99yfZQ&alt=json&uploadType=media returned \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\". Details: \"[{'message': \"The authenticated user doesn't have permissions to upload and set custom video thumbnails.\", 'domain': 'youtube.thumbnail', 'reason': 'forbidden', 'location': 'Authorization', 'locationType': 'header'}]\">"
+      }
+    },
+    {
+      "timestamp": "2026-12-07T08:09:42.044570+00:00",
+      "video_id": "41ika2C370U",
+      "action": "promote_viral_topic",
+      "reason": "Viral short, high engagement",
+      "success": true,
+      "details": {
+        "success": true,
+        "promoted_topic": "BTS Billboard World Albums Chart",
         "applied": true
       }
     }
