@@ -2,7 +2,10 @@ name: "📝 BTS Spotlight — Auto Publish to Blogger"
 
 on:
   schedule:
-    - cron: "0 9 * * *"   # 9:00 AM UTC daily — publish an AdSense-compliant article
+    # Three daily slots: 8:30 AM, 2:30 PM, and 8:30 PM Sri Lanka time (UTC+5:30).
+    - cron: "0 3 * * *"
+    - cron: "0 9 * * *"
+    - cron: "0 15 * * *"
   workflow_dispatch:
     inputs:
       topic:
