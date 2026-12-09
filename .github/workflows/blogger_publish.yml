@@ -1,0 +1,121 @@
+name: "📝 BTS Spotlight — Auto Publish to Blogger"
+
+on:
+  schedule:
+    - cron: "0 9 * * *"   # 9:00 AM UTC daily — publish an AdSense-compliant article
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Custom BTS article topic (blank = auto-pick latest BTS news)"
+        required: false
+        default: ""
+      publish_mode:
+        description: "Publish immediately or save as draft"
+        required: false
+        default: "publish"
+        type: choice
+        options: ["publish", "draft"]
+      setup_pages:
+        description: "Create AdSense-required pages (Privacy Policy, About, Contact, Disclaimer)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+      dry_run:
+        description: "Dry run (generate article & HTML preview without publishing)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish-blogger:
+    name: "📝 Generate & Publish BTS Blog Post"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: "📦 Checkout Repository"
+        uses: actions/checkout@v4
+
+      - name: "🐍 Set up Python 3.11"
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: "📚 Install Python Dependencies"
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: "💾 Restore Blogger history"
+        uses: actions/cache/restore@v4
+        with:
+          path: output/blogger/blogger_history.json
+          key: blogger-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: blogger-history-
+
+      - name: "📝 Generate & Publish to Google Blogger"
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODEL: openai/gpt-oss-20b
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BLOGGER_BLOG_ID: ${{ secrets.BLOGGER_BLOG_ID }}
+          BLOGGER_CREDENTIALS_JSON: ${{ secrets.BLOGGER_CREDENTIALS_JSON }}
+          YOUTUBE_CREDENTIALS_JSON: ${{ secrets.YOUTUBE_CREDENTIALS_JSON }}
+          BLOGGER_AUDIO_BASE_URL: ${{ secrets.BLOGGER_AUDIO_BASE_URL }}
+        run: |
+          ARGS=(--output output/blogger)
+
+          TOPIC="${{ github.event.inputs.topic }}"
+          PUBLISH_MODE="${{ github.event.inputs.publish_mode }}"
+          SETUP_PAGES="${{ github.event.inputs.setup_pages }}"
+          DRY_RUN="${{ github.event.inputs.dry_run }}"
+
+          if [ -n "$TOPIC" ]; then
+            ARGS+=(--topic "$TOPIC")
+          fi
+
+          if [ "$PUBLISH_MODE" = "draft" ]; then
+            ARGS+=(--draft)
+          fi
+
+          if [ "$SETUP_PAGES" = "true" ]; then
+            ARGS+=(--setup-pages)
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+
+          python src/blogger_publish.py "${ARGS[@]}"
+
+      - name: "💾 Save Blogger history"
+        if: success() && github.event.inputs.dry_run != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: output/blogger/blogger_history.json
+          key: blogger-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: "📎 Upload Blogger artifacts"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: "blogger-output-${{ github.run_id }}"
+          path: |
+            output/blogger/post_preview.html
+            output/blogger/post_result.json
+            output/blogger/policy_pages_result.json
+            output/blogger/article_audio.mp3
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: "❌ Report Failure"
+        if: failure()
+        run: |
+          echo "::error title=Blogger Publish Failed::Auto-publish to Google Blogger failed."
+          echo "::error::Check BLOGGER_BLOG_ID, BLOGGER_CREDENTIALS_JSON (or YOUTUBE_CREDENTIALS_JSON with blogger scope), GROQ_API_KEY, and GEMINI_API_KEY."

@@ -29,16 +29,24 @@ except ImportError:
     print("ERROR: google-auth-oauthlib not installed. Run: pip install google-auth-oauthlib")
     sys.exit(1)
 
-SCOPES = [
+YOUTUBE_AND_BLOGGER_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.force-ssl",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
+    "https://www.googleapis.com/auth/blogger",
 ]
 
+BLOGGER_ONLY_SCOPES = [
+    "https://www.googleapis.com/auth/blogger",
+]
 
-def run_oauth_flow(client_secrets_path: str) -> dict:
+SCOPES = YOUTUBE_AND_BLOGGER_SCOPES
+
+
+def run_oauth_flow(client_secrets_path: str, scopes: list[str] | None = None) -> dict:
     """Run the OAuth2 flow and return credentials dict."""
-    flow = InstalledAppFlow.from_client_secrets_file(client_secrets_path, scopes=SCOPES)
+    active_scopes = scopes or SCOPES
+    flow = InstalledAppFlow.from_client_secrets_file(client_secrets_path, scopes=active_scopes)
     creds = flow.run_local_server(port=0, prompt="consent", access_type="offline")
 
     creds_dict = {
@@ -46,13 +54,16 @@ def run_oauth_flow(client_secrets_path: str) -> dict:
         "client_secret": creds.client_secret,
         "refresh_token": creds.refresh_token,
         "token_uri": "https://oauth2.googleapis.com/token",
-        "scopes": SCOPES,
+        "scopes": active_scopes,
     }
     return creds_dict
 
 
-def run_oauth_flow_from_id_secret(client_id: str, client_secret: str) -> dict:
+def run_oauth_flow_from_id_secret(
+    client_id: str, client_secret: str, scopes: list[str] | None = None
+) -> dict:
     """Run OAuth2 flow using client_id and client_secret directly."""
+    active_scopes = scopes or SCOPES
     # Build a minimal client_secrets.json in memory
     client_config = {
         "installed": {
@@ -63,7 +74,7 @@ def run_oauth_flow_from_id_secret(client_id: str, client_secret: str) -> dict:
             "redirect_uris": ["urn:ietf:wg:oauth:2.0:oob", "http://localhost"],
         }
     }
-    flow = InstalledAppFlow.from_client_config(client_config, scopes=SCOPES)
+    flow = InstalledAppFlow.from_client_config(client_config, scopes=active_scopes)
     creds = flow.run_local_server(port=0, prompt="consent", access_type="offline")
 
     return {
@@ -71,7 +82,7 @@ def run_oauth_flow_from_id_secret(client_id: str, client_secret: str) -> dict:
         "client_secret": client_secret,
         "refresh_token": creds.refresh_token,
         "token_uri": "https://oauth2.googleapis.com/token",
-        "scopes": SCOPES,
+        "scopes": active_scopes,
     }
 
 
@@ -85,15 +96,24 @@ def main():
     )
     parser.add_argument("--client-id", default=None, help="OAuth2 client ID")
     parser.add_argument("--client-secret", default=None, help="OAuth2 client secret")
+    parser.add_argument(
+        "--blogger-only",
+        action="store_true",
+        help="Request only Google Blogger OAuth scope (for BLOGGER_CREDENTIALS_JSON)",
+    )
     args = parser.parse_args()
+
+    selected_scopes = BLOGGER_ONLY_SCOPES if args.blogger_only else YOUTUBE_AND_BLOGGER_SCOPES
 
     if args.client_secrets:
         if not Path(args.client_secrets).exists():
             print(f"ERROR: File not found: {args.client_secrets}")
             sys.exit(1)
-        creds_dict = run_oauth_flow(args.client_secrets)
+        creds_dict = run_oauth_flow(args.client_secrets, scopes=selected_scopes)
     elif args.client_id and args.client_secret:
-        creds_dict = run_oauth_flow_from_id_secret(args.client_id, args.client_secret)
+        creds_dict = run_oauth_flow_from_id_secret(
+            args.client_id, args.client_secret, scopes=selected_scopes
+        )
     else:
         print("ERROR: Provide --client-secrets OR both --client-id and --client-secret")
         sys.exit(1)
