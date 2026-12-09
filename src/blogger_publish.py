@@ -225,7 +225,7 @@ def _fetch_related_posts(blogger, blog_id: str, max_results: int = 3) -> List[Di
         resp = blogger.posts().list(
             blogId=blog_id,
             maxResults=max_results,
-            status="live",
+            status="LIVE",
             fetchBodies=False,
         ).execute()
         posts = []
