@@ -63,6 +63,16 @@ Add these to your **GitHub Repository Secrets** (Settings → Secrets and variab
 | `GROQ_API_KEY` | **Required** | Source-bound scripts and comment replies. Groq free-tier rate limits apply. |
 | `YOUTUBE_CREDENTIALS_JSON` | **Required** | Base64-encoded YouTube OAuth2 credentials for publishing. |
 
+### Blogger OAuth credentials
+
+The Google Cloud `client_secret_*.json` download is only the OAuth client configuration; it does not contain the refresh token required by the Blogger workflow. With the Blogger account authorized to edit the target blog, run this locally using that downloaded file:
+
+```bash
+python src/setup_oauth.py --client-secrets "client_secret_729393071984-2533jk9maicgsmckiblfq98j1jru554h.apps.googleusercontent.com.json" --blogger-only
+```
+
+Complete the Google consent screen, then copy the printed base64 value into the GitHub Actions repository secret `BLOGGER_CREDENTIALS_JSON`. Keep the downloaded client file and generated credentials private; do not commit them. Ensure `BLOGGER_BLOG_ID` is set to the numeric ID of the blog the authorized account can edit. The workflow defaults it to the project’s configured blog ID when the secret is absent.
+
 ### Switching to a different YouTube channel
 
 The YouTube channel is selected during Google OAuth authorization. The project

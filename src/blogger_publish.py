@@ -167,7 +167,10 @@ def _get_blogger_service():
         or os.environ.get("YOUTUBE_CREDENTIALS_JSON", "").strip()
     )
     if not creds_b64:
-        logger.warning("Neither BLOGGER_CREDENTIALS_JSON nor YOUTUBE_CREDENTIALS_JSON is set.")
+        logger.error(
+            "Set BLOGGER_CREDENTIALS_JSON to the base64-encoded OAuth credentials generated "
+            "by src/setup_oauth.py. A downloaded client_secret_*.json file alone is not enough."
+        )
         return None
 
     try:
@@ -190,7 +193,19 @@ def _get_blogger_service():
         return None
 
     if not inner.get("refresh_token"):
-        logger.error("No refresh_token found in Blogger credentials.")
+        logger.error(
+            "No refresh_token found. The Google Cloud client_secret_*.json file only contains "
+            "OAuth client settings; run src/setup_oauth.py --blogger-only to authorize Blogger "
+            "and generate BLOGGER_CREDENTIALS_JSON."
+        )
+        return None
+
+    scopes = creds_data.get("scopes", [])
+    if scopes and "https://www.googleapis.com/auth/blogger" not in scopes:
+        logger.error(
+            "OAuth credentials do not include the Blogger scope. Generate a separate "
+            "BLOGGER_CREDENTIALS_JSON with src/setup_oauth.py --blogger-only."
+        )
         return None
 
     credentials = Credentials(

@@ -199,19 +199,23 @@ def main():
     print("=" * 60)
     # Base64-encode for GitHub Secret
     encoded = base64.b64encode(json.dumps(creds_dict).encode()).decode()
+    secret_name = "BLOGGER_CREDENTIALS_JSON" if args.blogger_only else "YOUTUBE_CREDENTIALS_JSON"
     print("\n" + "=" * 60)
-    print("📋 YOUTUBE_CREDENTIALS_JSON (copy this entire value into GitHub Secrets):")
+    print(f"📋 {secret_name} (copy this entire value into GitHub Secrets):")
     print("=" * 60)
     print(encoded)
     print("\n" + "=" * 60)
     print("Steps:")
     print("  1. Go to your GitHub repo → Settings → Secrets and variables → Actions")
-    print("  2. Create or update the YOUTUBE_CREDENTIALS_JSON secret")
+    print(f"  2. Create or update the {secret_name} secret")
     print("  3. Paste the base64 string above as the value and save the secret")
     print("=" * 60)
 
     # Also save locally for reference (gitignored)
-    local_path = Path("output/yt_credentials_local.json")
+    local_path = Path(
+        "output/blogger_credentials_local.json" if args.blogger_only
+        else "output/yt_credentials_local.json"
+    )
     local_path.parent.mkdir(exist_ok=True)
     with open(local_path, "w") as f:
         json.dump(creds_dict, f, indent=2)

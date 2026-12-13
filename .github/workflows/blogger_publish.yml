@@ -121,4 +121,5 @@ jobs:
         if: failure()
         run: |
           echo "::error title=Blogger Publish Failed::Auto-publish to Google Blogger failed."
-          echo "::error::Check BLOGGER_BLOG_ID, BLOGGER_CREDENTIALS_JSON (or YOUTUBE_CREDENTIALS_JSON with blogger scope), GROQ_API_KEY, and GEMINI_API_KEY."
+          echo "::error::Read the Python error above this step for the failing component. For Blogger OAuth, use a refresh-token credential generated with: python src/setup_oauth.py --client-secrets <client_secret.json> --blogger-only"
+          echo "::error::Save that generated base64 value as the BLOGGER_CREDENTIALS_JSON repository secret; the downloaded client_secret.json file itself is not a workflow credential. Also verify BLOGGER_BLOG_ID and the GROQ_API_KEY / GEMINI_API_KEY secrets."
