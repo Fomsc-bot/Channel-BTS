@@ -459,6 +459,26 @@ def build_blogger_post_html(
     summary_bullets = article.get("summary_bullets", [])
     sections = article.get("sections", [])
     faq_items = article.get("faq", [])
+    featured_image_html = ""
+    preview_image_url = (source_item or {}).get("preview_image_url", "")
+    if isinstance(preview_image_url, str) and preview_image_url.startswith(("https://", "http://")):
+        safe_image_url = html.escape(preview_image_url, quote=True)
+        image_alt = html.escape(str(article.get("title", "Related article image")), quote=True)
+        attribution = ""
+        if source_item and source_item.get("article_url"):
+            source_url = html.escape(str(source_item["article_url"]), quote=True)
+            source_name = html.escape(str(source_item.get("source", "Original Source")))
+            attribution = (
+                f'<figcaption style="font-size:0.85em;color:#6b7280;margin-top:6px;">'
+                f'Image via <a href="{source_url}" target="_blank" '
+                f'rel="nofollow noopener noreferrer">{source_name}</a></figcaption>'
+            )
+        featured_image_html = (
+            '<figure style="margin:0 0 22px;">'
+            f'<img src="{safe_image_url}" alt="{image_alt}" loading="lazy" '
+            'style="display:block;width:100%;height:auto;border-radius:10px;" />'
+            f'{attribution}</figure>'
+        )
 
     # Build plain-text narration payload for the built-in browser Listen player
     listen_text = (article.get("listen_script") or "").strip()
@@ -541,6 +561,7 @@ def build_blogger_post_html(
     safe_listen_json = json.dumps(listen_text).replace("</", "<\\/")
 
     return f"""<article class="bts-spotlight-article" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.75;color:#1f2937;max-width:780px;margin:0 auto;">
+  {featured_image_html}
   <div id="bts-audio-player" style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;padding:16px 18px;margin-bottom:22px;">
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
       <div>

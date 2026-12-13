@@ -25,7 +25,7 @@ import time
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Optional, List
+from typing import Dict, Optional, List
 from urllib.parse import quote, urljoin
 from html.parser import HTMLParser
 
@@ -426,17 +426,21 @@ def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
     candidates.sort(key=lambda item: item["published_at"], reverse=True)
     usable = []
     for candidate in candidates[:12]:
+        image_url_info: Dict[str, str] = {}
         local_image = fetch_article_preview_image(
             candidate["article_url"], output_dir,
             rss_image_url=candidate.get("article_image_url"),
             excluded_sha256=seen_image_hashes,
+            image_url_out=image_url_info,
         )
         if not local_image:
             # Prefer a fresh image, but don't let image history prevent a
             # current, otherwise usable BTS story from producing a Short.
+            image_url_info.clear()
             local_image = fetch_article_preview_image(
                 candidate["article_url"], output_dir,
                 rss_image_url=candidate.get("article_image_url"),
+                image_url_out=image_url_info,
             )
             if local_image:
                 logger.info("Using the relevant article image as a fallback after recent-image deduplication.")
@@ -444,6 +448,7 @@ def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
             logger.warning(f"Skipping BTS story without a usable image: {candidate['title'][:90]}")
             continue
         candidate["local_image_path"] = str(local_image)
+        candidate["preview_image_url"] = image_url_info.get("url")
         candidate["image_sha256"] = local_image.stem.removeprefix("article_image_")
         usable.append(candidate)
     return usable
@@ -496,6 +501,7 @@ def fetch_article_preview_image(
     output_dir: Path,
     rss_image_url: Optional[str] = None,
     excluded_sha256: Optional[set] = None,
+    image_url_out: Optional[Dict[str, str]] = None,
 ) -> Optional[Path]:
     """Download and format the image advertised by an article's social metadata."""
     image_url = rss_image_url
@@ -518,6 +524,8 @@ def fetch_article_preview_image(
         if not image_url.startswith(("https://", "http://")):
             logger.warning("Ignoring unsupported article image URL scheme.")
             return None
+        if image_url_out is not None:
+            image_url_out["url"] = image_url
 
         response = requests.get(image_url, headers=HTTP_HEADERS, timeout=20, stream=True)
         response.raise_for_status()
