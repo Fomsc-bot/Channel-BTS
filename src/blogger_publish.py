@@ -395,6 +395,27 @@ def generate_blogger_article(
         temperature=0.6,
         max_tokens=4096,
     )
+    compliance = validate_adsense_compliance(article)
+    if not compliance["compliant"]:
+        logger.warning(
+            "Generated Blogger article failed validation (%s); requesting one complete rewrite.",
+            "; ".join(compliance["issues"]),
+        )
+        retry_prompt = (
+            user_prompt
+            + "\n\nThe previous draft did not meet the requirements. Rewrite the COMPLETE article. "
+            "The body must contain at least 750 words across at least four detailed sections, "
+            "with at least two substantial paragraphs per section. Include the requested takeaways, "
+            "FAQ, and narration. Do not invent facts; if the source summary is brief, provide "
+            "clearly framed analysis and background rather than unsupported claims."
+        )
+        article = call_free_llm_json(
+            system_prompt=ARTICLE_SYSTEM_PROMPT,
+            user_prompt=retry_prompt,
+            json_schema=schema,
+            temperature=0.5,
+            max_tokens=4096,
+        )
     return article
 
 

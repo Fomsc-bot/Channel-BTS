@@ -314,6 +314,16 @@ BTS_NEWS_FEEDS = [
     ("Soompi", "https://www.soompi.com/tag/jimin/feed"),
 ]
 
+# General Korea Herald/Times feeds can mention BTS in an unrelated article's
+# footer or recommendation widget. Require a BTS/group/member name in the
+# headline itself; excerpt-only matches are too noisy for editorial selection.
+BTS_HEADLINE_PATTERN = re.compile(
+    r"\b(?:BTS|Bangtan(?:\s+Sonyeondan)?|Jungkook|Jimin|Suga|Yoongi|"
+    r"RM|Namjoon|J[ -]?Hope|Hobi|Taehyung|V\s+(?:of\s+)?BTS|"
+    r"Jin(?![-\w]))\b",
+    re.IGNORECASE,
+)
+
 
 def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
     """
@@ -393,10 +403,7 @@ def fetch_bts_articles(output_dir: Path, max_age_days: int = 3) -> List[dict]:
                     continue
                 if published < cutoff or published > datetime.now().astimezone() + timedelta(hours=6):
                     continue
-                if not re.search(
-                    r"\b(BTS|Bangtan|Jungkook|Jimin|Jin|Suga|Yoongi|RM|Namjoon|J[ -]?Hope|Hobi|V|Taehyung)\b",
-                    f"{title} {excerpt}", re.I,
-                ):
+                if not BTS_HEADLINE_PATTERN.search(title):
                     continue
                 normalized_title = normalize_title(title)
                 if link in seen_urls or normalized_title in seen_titles:
