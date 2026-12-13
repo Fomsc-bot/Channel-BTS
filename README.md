@@ -63,6 +63,45 @@ Add these to your **GitHub Repository Secrets** (Settings → Secrets and variab
 | `GROQ_API_KEY` | **Required** | Source-bound scripts and comment replies. Groq free-tier rate limits apply. |
 | `YOUTUBE_CREDENTIALS_JSON` | **Required** | Base64-encoded YouTube OAuth2 credentials for publishing. |
 
+### Switching to a different YouTube channel
+
+The YouTube channel is selected during Google OAuth authorization. The project
+cannot change it from Google Cloud Console or by changing a channel name in this
+repository. Generate credentials while signed into the Google account that
+manages the new channel, then replace the existing `YOUTUBE_CREDENTIALS_JSON`
+GitHub Actions secret.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), select or create
+   the project for this integration. Under **APIs & Services → Library**, enable
+   **YouTube Data API v3**.
+2. Under **APIs & Services → OAuth consent screen**, configure the audience and
+   add the Google account that manages the channel as a test user if the app is
+   in Testing.
+3. Under **APIs & Services → Credentials**, create or use an OAuth client of
+   type **Desktop app**, then download its client JSON. The new channel must
+   already be accessible to the Google account you will authorize.
+4. In YouTube Studio, find the channel ID under **Settings → Channel → Advanced
+   settings**.
+5. From the repository root, run the following locally (not in GitHub Actions):
+
+   ```powershell
+   python src/setup_oauth.py --client-secrets "C:\path\to\client_secret.json" --expected-channel-id "UC..."
+   ```
+
+   Sign in with the intended Google account and select the new channel if
+   Google presents a channel/account choice. The script checks that the
+   expected channel ID is visible to the authorization and will not print
+   replacement credentials if it is not. The generated value is sensitive; do
+   not paste it into chat or commit it.
+6. In GitHub, open **Settings → Secrets and variables → Actions**, edit
+   `YOUTUBE_CREDENTIALS_JSON`, and replace its value with the generated
+   base64-encoded value.
+
+Daily uploads, comment replies, and performance reporting all use this secret.
+The OAuth app's consent-screen status and any Google verification or YouTube
+API upload restrictions are controlled by Google and must be completed in
+Cloud Console if prompted.
+
 ---
 
 ## 🚀 Running & Automation
